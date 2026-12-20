@@ -11,7 +11,7 @@
     "build": "npm run sync && tsc -b && vite build",
     "preview": "vite preview",
     "sync": "node -e \"const fs=require('fs');for(const f of ['maplibre-gl-worker.mjs','maplibre-gl-shared.mjs'])fs.copyFileSync('node_modules/maplibre-gl/dist/'+f,'public/'+f)\"",
-    "deploy": "npm run build && gh-pages -d dist --dotfile --nojekyll -m \"deploy: Dadaab 3D GIS\""
+    "deploy": "npm run build && gh-pages -d dist --dotfiles --nojekyll -m \"deploy: Dadaab 3D GIS\""
   },
   "dependencies": {
     "@turf/turf": "^7.5.1",
