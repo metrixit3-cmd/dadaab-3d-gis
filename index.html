@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dadaab 3D GIS — Camps, Terrain &amp; Survey Plots</title>
+    <script>
+      // Fallback for hidden/background panes where requestAnimationFrame never fires (keeps the map rendering).
+      (function () {
+        var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
+        var fired = false;
+        raf(function () { fired = true; });
+        setTimeout(function () {
+          if (fired) return;
+          window.requestAnimationFrame = function (cb) { return setTimeout(function () { cb(performance.now()); }, 33); };
+          window.cancelAnimationFrame = function (id) { clearTimeout(id); };
+        }, 400);
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-4_nP3QgS.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BDg7aco_.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
