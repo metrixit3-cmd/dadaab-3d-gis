@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Sun, Moon, Sunrise, Sunset, CloudRain, Footprints, Clapperboard, Route as RouteIcon, Home, Trees, Waves, Satellite, Map as MapIcon, Crosshair } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sun, Moon, Sunrise, Sunset, CloudRain, Footprints, Clapperboard, Route as RouteIcon, Home, Trees, Waves, Satellite, Map as MapIcon, Crosshair, Printer } from 'lucide-react';
 import type { FloodMeta } from '../lib/types';
 
 function timeLabel(h: number) {
@@ -21,6 +21,7 @@ interface Props {
   streetPick: boolean; setStreetPick: (b: boolean) => void;
   touring: boolean; tourLabel: string | null; onTour: () => void;
   routeOpen: boolean; onRoute: () => void; onHome: () => void;
+  onPrint: () => void; printing: boolean;
 }
 
 export default function ControlHUD(p: Props) {
@@ -76,6 +77,7 @@ export default function ControlHUD(p: Props) {
             <button className={`btn justify-center ${p.routeOpen ? 'btn-on' : ''}`} onClick={p.onRoute}><RouteIcon size={13} /> Route</button>
             <button className={`btn justify-center ${p.streetPick ? 'btn-on' : ''}`} onClick={() => p.setStreetPick(!p.streetPick)}><Footprints size={13} /> Street view mode</button>
             <button className="btn justify-center" onClick={p.onHome}><Home size={13} /> Overview</button>
+            <button className="btn btn-primary col-span-2 justify-center" onClick={p.onPrint} disabled={p.printing}><Printer size={13} /> {p.printing ? 'Preparing print…' : 'Print map'}</button>
           </section>
           {p.streetPick && <p className="mt-2 text-[11px] text-amber-200/90">Click anywhere on the map to drop to ground level (2 m eye height).</p>}
 

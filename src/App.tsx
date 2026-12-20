@@ -5,12 +5,13 @@ import type { DadaabData, PickedPlace, RouteResult, SearchHit } from './lib/type
 import { describePlace } from './lib/geo';
 import { routeOSRM } from './lib/routing';
 import { nearbyPhotos, type GroundPhoto } from './lib/photos';
-import { MapEngine } from './map/MapEngine';
+import { MapEngine, type MapCapture } from './map/MapEngine';
 import ControlHUD from './components/ControlHUD';
 import SearchBar from './components/SearchBar';
 import InfoCard from './components/InfoCard';
 import RouteVisualizer, { buildEndpoints } from './components/RouteVisualizer';
 import StreetPanel from './components/StreetPanel';
+import PrintMap from './components/PrintMap';
 
 function ProgressBar({ pct }: { pct: number }) {
   return <div className="h-1.5 w-56 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-amber-300 transition-all duration-300" style={{ width: `${Math.max(4, pct)}%` }} /></div>;
@@ -45,6 +46,8 @@ export default function App() {
   const [mapReady, setMapReady] = useState(false);
   const [survey, setSurveyOn] = useState(true);
   const [progress, setProgress] = useState(0);
+  const [printCap, setPrintCap] = useState<MapCapture | null>(null);
+  const [capturing, setCapturing] = useState(false);
   const [stage, setStage] = useState('Loading Dadaab data');
   const lastPhotoPos = useRef<[number, number] | null>(null);
 
@@ -119,6 +122,13 @@ export default function App() {
       setRoute(r); engine.current?.showRoute(r);
     } catch (e: any) { setRouteErr(e?.message ?? 'Routing failed'); } finally { setRouteLoading(false); }
   };
+  const doPrint = async () => {
+    const e = engine.current; if (!e || capturing) return;
+    setCapturing(true);
+    try { setPrintCap(await e.capture()); }
+    catch (x: any) { setErr(`Could not capture the map for printing: ${x?.message ?? x}`); }
+    finally { setCapturing(false); }
+  };
   const clearRoute = () => { setRoute(null); setFlying(false); engine.current?.showRoute(null); };
 
   if (err && !data) return <div className="p-8 text-red-300">Failed to load data: {err}. Run <code>npm run data</code>.</div>;
@@ -126,6 +136,7 @@ export default function App() {
   return (
     <div className="relative h-full w-full">
       <div ref={host} className="absolute inset-0" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+      {printCap && <PrintMap cap={printCap} rainy={rainy} survey={survey} routeLabel={route ? `${route.from?.name ?? 'Start'} → ${route.to?.name ?? 'End'}` : null} onClose={() => setPrintCap(null)} />}
       {err && data && <div className="absolute bottom-16 left-1/2 z-50 max-w-xl -translate-x-1/2 rounded-lg border border-red-400/40 bg-red-950/90 px-4 py-2 text-sm text-red-100" onClick={() => setErr(null)}>Map problem: {err} <span className="opacity-60">(click to dismiss)</span></div>}
       {!data && <div className="absolute inset-0 z-20 grid place-items-center"><div className="flex flex-col items-center gap-3 text-sm text-amber-100/80"><Loader2 className="animate-spin" /><div>Loading Dadaab 3D GIS…</div><ProgressBar pct={progress} /></div></div>}
       {data && !mapReady && !err && <div className="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center"><div className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{stage}… <span className="font-mono text-white/60">{progress}%</span></div></div>}
@@ -142,6 +153,7 @@ export default function App() {
                   touring={touring} tourLabel={tourLabel}
                   onTour={() => (touring ? engine.current?.tour.stop() : (setPicked(null), engine.current?.setPin(null), engine.current?.tour.start()))}
                   routeOpen={routeOpen} onRoute={() => setRouteOpen((o) => !o)} onHome={() => engine.current?.home()}
+                  onPrint={doPrint} printing={capturing}
                 />
               </div>
               <div className="pointer-events-none absolute bottom-10 right-3 z-10 flex flex-col items-end gap-3">

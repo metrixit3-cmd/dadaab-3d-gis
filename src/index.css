@@ -39,3 +39,14 @@ html, body, #root { height: 100%; width: 100%; margin: 0; }
 .dd-pop-table td { padding: 2px 0; vertical-align: top; }
 .dd-pop-table td:first-child { color: rgba(255,255,255,.5); padding-right: 12px; text-transform: capitalize; white-space: nowrap; }
 .dd-pop-table td:last-child { word-break: break-word; }
+
+/* print layout: show only the print sheet, drop the app chrome */
+@media print {
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  #root { display: none !important; }
+  .print-ui { display: none !important; }
+  .print-root { position: static !important; overflow: visible !important; background: #fff !important; }
+  .print-root > div { padding: 0 !important; }
+  .print-sheet { width: 100% !important; max-width: none !important; box-shadow: none !important; padding: 0 !important; break-inside: avoid; }
+  .print-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

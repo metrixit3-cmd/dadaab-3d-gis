@@ -289,6 +289,33 @@ export class MapEngine {
     this.popup.on('close', () => { if (this.map.getLayer('survey-selected')) this.map.setFilter('survey-selected', ['==', ['get', 'name'], '__none__']); });
   }
 
+  /** Snapshot of the current view for printing. The WebGL drawing buffer is only valid inside a render frame, so grab it there. */
+  capture(): Promise<MapCapture> {
+    const m = this.map;
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const grab = () => {
+        if (settled) return;
+        settled = true;
+        try {
+          const c = m.getCanvas();
+          const ctr = m.getCenter();
+          const w = c.clientWidth, h = c.clientHeight;
+          const mpp = (40075016.686 * Math.cos((ctr.lat * Math.PI) / 180)) / (512 * Math.pow(2, m.getZoom()));
+          const b = m.getBounds();
+          resolve({
+            dataUrl: c.toDataURL('image/jpeg', 0.93), w, h,
+            lng: ctr.lng, lat: ctr.lat, zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch(),
+            metersPerPx: mpp, bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
+          });
+        } catch (e) { reject(e); }
+      };
+      const frame = () => { m.once('render', grab); m.triggerRepaint(); };
+      if (m.loaded()) frame(); else { m.once('idle', frame); setTimeout(() => { if (!settled) frame(); }, 4000); }
+      setTimeout(() => { if (!settled) reject(new Error('Map capture timed out')); }, 9000);
+    });
+  }
+
   private clearCallouts() { /* callouts are owned by the tour */ }
 
   /* ------------------------------------------------------------ time of day */
@@ -541,4 +568,9 @@ export class MapEngine {
   }
 }
 
+export interface MapCapture {
+  dataUrl: string; w: number; h: number;
+  lng: number; lat: number; zoom: number; bearing: number; pitch: number;
+  metersPerPx: number; bounds: [number, number, number, number];
+}
 export type { PickedPlace };
