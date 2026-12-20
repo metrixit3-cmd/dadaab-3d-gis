@@ -1,0 +1,9 @@
+node_modules
+dist
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.claude/
+# raw/source data (incl. the original DWG) stays local; web-ready output lives in public/data
+data-raw/

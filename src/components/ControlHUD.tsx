@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Sun, Moon, Sunrise, Sunset, CloudRain, Footprints, Clapperboard, Route as RouteIcon, Home, Trees, Waves, Satellite, Map as MapIcon, Crosshair } from 'lucide-react';
+import type { FloodMeta } from '../lib/types';
+
+function timeLabel(h: number) {
+  const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+function phase(h: number) {
+  if (h < 8) return { n: 'Sunrise', I: Sunrise };
+  if (h < 16) return { n: h >= 11 && h <= 13 ? 'Noon' : 'Day', I: Sun };
+  if (h < 19) return { n: 'Golden hour', I: Sunset };
+  return { n: 'Night', I: Moon };
+}
+
+interface Props {
+  hour: number; setHour: (h: number) => void;
+  rainy: boolean; setRainy: (r: boolean) => void;
+  meta: FloodMeta; treeCount: number;
+  survey: boolean; setSurvey: (b: boolean) => void; onZoomSurvey: () => void;
+  streetPick: boolean; setStreetPick: (b: boolean) => void;
+  touring: boolean; tourLabel: string | null; onTour: () => void;
+  routeOpen: boolean; onRoute: () => void; onHome: () => void;
+}
+
+export default function ControlHUD(p: Props) {
+  const [open, setOpen] = useState(true);
+  const ph = phase(p.hour);
+  return (
+    <div className="pointer-events-auto flex items-start gap-2">
+      <div className={`glass overflow-hidden rounded-2xl transition-all duration-300 ${open ? 'w-[300px] p-4' : 'w-0 p-0 border-0'}`} style={{ maxHeight: 'calc(100vh - 110px)', overflowY: open ? 'auto' : 'hidden' }}>
+        <div className="min-w-[268px]">
+          <div className="mb-1 text-[11px] uppercase tracking-[0.2em] text-amber-300/90">Dadaab · Garissa County</div>
+          <h1 className="mb-4 text-lg font-semibold leading-tight">Dadaab 3D GIS</h1>
+
+          <section className="mb-4">
+            <div className="mb-1 flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 font-semibold"><ph.I size={14} className="text-amber-300" /> {ph.n}</span>
+              <span className="font-mono text-white/70">{timeLabel(p.hour)}</span>
+            </div>
+            <input type="range" min={6} max={22} step={0.25} value={p.hour} onChange={(e) => p.setHour(parseFloat(e.target.value))} className="w-full" aria-label="Time of day" />
+            <div className="flex justify-between text-[10px] text-white/45"><span>06:00</span><span>12:00</span><span>18:00</span><span>22:00</span></div>
+          </section>
+
+          <section className="mb-4">
+            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-white/45">Season</div>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1">
+              <button className={`btn justify-center ${!p.rainy ? 'btn-primary' : ''}`} onClick={() => p.setRainy(false)}><Sun size={13} /> Dry</button>
+              <button className={`btn justify-center ${p.rainy ? 'btn-on' : ''}`} onClick={() => p.setRainy(true)}><CloudRain size={13} /> Rainy Season</button>
+            </div>
+          </section>
+
+          {p.rainy && (
+            <section className="mb-4 rounded-xl border border-cyan-300/25 bg-cyan-400/10 p-3 text-xs leading-relaxed">
+              <div className="mb-1 flex items-center gap-1.5 font-semibold text-cyan-200"><Satellite size={13} /> Flood simulation · satellite analysis</div>
+              <div className="text-white/55">{p.meta.analysisDate}</div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Stat v={`${p.meta.floodedAreaKm2} km²`} l={`flooded of ${p.meta.analyzedAreaKm2} km²`} />
+                <Stat v={p.meta.populationExposed?.toLocaleString('en')} l={`people exposed (of ${p.meta.populationInAnalyzedArea?.toLocaleString('en')})`} />
+              </div>
+              <p className="mt-2 text-white/70">{p.meta.summary}</p>
+              <p className="mt-1.5 text-[11px] text-white/45">{p.meta.sensor}. {p.meta.status}.</p>
+            </section>
+          )}
+
+          <section className="mb-4">
+            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-white/45">Survey boundary &amp; plots</div>
+            <div className="grid grid-cols-2 gap-2">
+              <button className={`btn justify-center ${p.survey ? 'btn-on' : ''}`} onClick={() => p.setSurvey(!p.survey)} aria-pressed={p.survey}><MapIcon size={13} /> {p.survey ? 'Layer on' : 'Layer off'}</button>
+              <button className="btn justify-center" onClick={p.onZoomSurvey}><Crosshair size={13} /> Zoom to Survey Area</button>
+            </div>
+          </section>
+
+          <section className="grid grid-cols-2 gap-2">
+            <button className={`btn justify-center ${p.touring ? 'btn-on' : ''}`} onClick={p.onTour}><Clapperboard size={13} /> {p.touring ? 'Stop tour' : 'Cinematic tour'}</button>
+            <button className={`btn justify-center ${p.routeOpen ? 'btn-on' : ''}`} onClick={p.onRoute}><RouteIcon size={13} /> Route</button>
+            <button className={`btn justify-center ${p.streetPick ? 'btn-on' : ''}`} onClick={() => p.setStreetPick(!p.streetPick)}><Footprints size={13} /> Street view mode</button>
+            <button className="btn justify-center" onClick={p.onHome}><Home size={13} /> Overview</button>
+          </section>
+          {p.streetPick && <p className="mt-2 text-[11px] text-amber-200/90">Click anywhere on the map to drop to ground level (2 m eye height).</p>}
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/45">
+            <span className="flex items-center gap-1"><Trees size={12} /> {p.treeCount ? p.treeCount.toLocaleString('en') + ' 3D trees' : 'growing trees…'}</span>
+            <span className="flex items-center gap-1"><Waves size={12} /> OSM · ESRI · AWS</span>
+          </div>
+        </div>
+      </div>
+      <button onClick={() => setOpen(!open)} aria-label={open ? 'Collapse panel' : 'Expand panel'} className="glass mt-1 rounded-xl p-2">
+        {open ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+      </button>
+      {p.tourLabel && (
+        <div className="glass ml-2 mt-1 rounded-xl px-4 py-2 text-sm"><span className="mr-2 text-amber-300">●</span>{p.tourLabel}</div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ v, l }: { v?: string; l: string }) {
+  return <div><div className="text-base font-semibold text-white">{v}</div><div className="text-[10.5px] leading-tight text-white/55">{l}</div></div>;
+}

@@ -1,0 +1,62 @@
+import type { DadaabData, SearchHit } from './types';
+
+export interface LocalIndex { items: SearchHit[] }
+
+export function buildIndex(data: DadaabData): LocalIndex {
+  const items: SearchHit[] = [];
+  for (const z of data.zones) items.push({ label: z.name, sub: 'Zone', lng: z.lng, lat: z.lat, kind: 'zone' });
+  const seenRoad = new Set<string>();
+  for (const f of data.roads.features) {
+    const n = f.properties.name as string | undefined;
+    if (!n || seenRoad.has(n) || f.geometry.type !== 'LineString') continue;
+    seenRoad.add(n);
+    const c = f.geometry.coordinates[Math.floor(f.geometry.coordinates.length / 2)];
+    items.push({ label: n, sub: `Road · ${f.properties.highway ?? ''}`, lng: c[0], lat: c[1], kind: 'road' });
+  }
+  for (const f of data.pois.features) {
+    if (f.geometry.type !== 'Point' || !f.properties.name) continue;
+    items.push({ label: f.properties.name, sub: String(f.properties.kind ?? f.properties.amenity ?? 'Place'), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], kind: 'place' });
+  }
+  // survey parcels + landmarks (Dadaab town planning survey)
+  const ctr = (g: any): [number, number] | null => {
+    const ring = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'Point' ? [g.coordinates] : null;
+    if (!ring?.length) return null;
+    let x = 0, y = 0; for (const p of ring) { x += p[0]; y += p[1]; }
+    return [x / ring.length, y / ring.length];
+  };
+  for (const f of data.survey.features) {
+    const p = f.properties, c = ctr(f.geometry);
+    if (!c) continue;
+    if (p.kind === 'landmark') items.push({ label: String(p.name), sub: 'Survey landmark', lng: c[0], lat: c[1], kind: 'landmark', zoom: 17 });
+    else if (p.kind === 'parcel' && p.plot_no) items.push({ label: `Plot ${p.plot_no}`, sub: `Survey parcel · ${p.area_ha} ha`, lng: c[0], lat: c[1], kind: 'parcel', zoom: 18 });
+  }
+  return { items };
+}
+
+export function searchLocal(idx: LocalIndex, q: string, limit = 6): SearchHit[] {
+  const s = q.trim().toLowerCase();
+  if (!s) return [];
+  const scored: [number, SearchHit][] = [];
+  for (const it of idx.items) {
+    const l = it.label.toLowerCase();
+    const p = l.indexOf(s);
+    if (p >= 0) scored.push([p + (it.kind === 'zone' ? -5 : 0) + l.length * 0.01, it]);
+  }
+  return scored.sort((a, b) => a[0] - b[0]).slice(0, limit).map((x) => x[1]);
+}
+
+// Photon (Komoot) - free OSM geocoder, scoped to Dadaab bbox
+export async function searchPhoton(q: string, signal?: AbortSignal): Promise<SearchHit[]> {
+  if (q.trim().length < 3) return [];
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lat=0.07&lon=40.31&bbox=40.18,-0.15,40.42,0.22`;
+  try {
+    const r = await fetch(url, { signal });
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.features ?? []).map((f: any) => ({
+      label: f.properties.name ?? f.properties.street ?? 'Unnamed',
+      sub: [f.properties.osm_value, f.properties.county ?? f.properties.state].filter(Boolean).join(' · '),
+      lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], kind: 'geocoder' as const,
+    }));
+  } catch { return []; }
+}

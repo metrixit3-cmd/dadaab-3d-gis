@@ -1,0 +1,38 @@
+{
+  "name": "dadaab-3d-map",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "data": "node scripts/prepare-dadaab-data.mjs && node scripts/convert-survey.mjs && node scripts/optimize-data.mjs",
+    "data:survey": "node scripts/convert-survey.mjs",
+    "data:optimize": "node scripts/optimize-data.mjs",
+    "dev": "npm run sync && vite",
+    "build": "npm run sync && tsc -b && vite build",
+    "preview": "vite preview",
+    "sync": "node -e \"const fs=require('fs');for(const f of ['maplibre-gl-worker.mjs','maplibre-gl-shared.mjs'])fs.copyFileSync('node_modules/maplibre-gl/dist/'+f,'public/'+f)\"",
+    "deploy": "npm run build && gh-pages -d dist --dotfile --nojekyll -m \"deploy: Dadaab 3D GIS\""
+  },
+  "dependencies": {
+    "@turf/turf": "^7.5.1",
+    "lucide-react": "^1.94.0",
+    "maplibre-gl": "^6.23.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@mlightcad/libredwg-web": "^0.9.15",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "gh-pages": "^6.3.0",
+    "proj4": "^2.23.0",
+    "shapefile": "^0.6.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}
