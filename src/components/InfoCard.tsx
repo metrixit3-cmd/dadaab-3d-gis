@@ -26,6 +26,7 @@ export default function InfoCard({ place, onClose, onDirections, onStreet, onFro
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="btn btn-primary" onClick={onDirections}><Navigation size={13} /> Directions</button>
         <button className="btn" onClick={onFrom}><MapPinned size={13} /> Start here</button>
+        <a className="btn" href={`https://www.google.com/maps/search/?api=1&query=${place.lat.toFixed(6)},${place.lng.toFixed(6)}`} target="_blank" rel="noopener noreferrer"><MapPin size={13} /> Open in Google Maps</a>
         <button className="btn" onClick={onStreet}><Footprints size={13} /> Street level</button>
       </div>
     </div>

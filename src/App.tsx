@@ -155,7 +155,7 @@ export default function App() {
                   onTour={() => (touring ? engine.current?.tour.stop() : (setPicked(null), engine.current?.setPin(null), engine.current?.tour.start()))}
                   routeOpen={routeOpen} onRoute={() => setRouteOpen((o) => !o)} onHome={() => engine.current?.home()}
                   onPrint={doPrint} printing={capturing}
-                  basemap={basemap} onBasemap={async (b, key) => { const e = await engine.current?.setBasemap(b, key); if (!e) setBasemap(b); return e ?? null; }}
+                  basemap={basemap} onBasemap={async (b) => { const e = await engine.current?.setBasemap(b); if (!e) setBasemap(b); return e ?? null; }}
                 />
               </div>
               <div className="pointer-events-none absolute bottom-10 right-3 z-10 flex flex-col items-end gap-3">

@@ -20,8 +20,7 @@ export const BUILDING_CLASSES: { id: 'm' | 'l' | 'p'; label: string; hint: strin
   { id: 'l', label: 'Local build (mud, timber, iron sheet)', hint: 'typical house or shelter', color: '#b85a3a' },
   { id: 'p', label: 'Permanent (masonry / large compound)', hint: 'large footprint', color: '#ebe6d8' },
 ];
-export type Basemap = 'esri' | 'streets' | 'google';
-export const GOOGLE_KEY_STORE = 'dd_gmaps_key';
+export type Basemap = 'esri' | 'streets';
 export const SURVEY_LAYERS = ['survey-fill', 'survey-outline', 'survey-bldg', 'survey-boundary-casing', 'survey-boundary', 'survey-airstrip-reserve', 'survey-plot-labels', 'survey-landmark-dots', 'survey-landmarks', 'survey-selected'];
 
 export interface EngineEvents {
@@ -287,26 +286,12 @@ export class MapEngine {
     m.addLayer({ id: 'survey-landmarks', type: 'symbol', source: 'survey', minzoom: 16, filter: ['==', ['get', 'kind'], 'landmark'], layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 10.5, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-max-width': 7, 'text-optional': true }, paint: { 'text-color': ['match', ['get', 'status'], 'proposed', '#ffe2b8', '#c9f7ff'], 'text-halo-color': 'rgba(4,34,43,.95)', 'text-halo-width': 1.6 } });
   }
 
-  /** Switch the base imagery. Google needs the user's own Map Tiles API key (session token + tiles); returns an error string or null. */
-  async setBasemap(kind: Basemap, key?: string): Promise<string | null> {
+  /** Switch the base imagery (Esri satellite or OpenStreetMap streets). */
+  async setBasemap(kind: Basemap): Promise<string | null> {
     await this.loaded;
     const m = this.map;
-    if (kind === 'google') {
-      const k = (key ?? localStorage.getItem(GOOGLE_KEY_STORE) ?? '').trim();
-      if (!k) return 'Paste a Google Maps Platform API key with the Map Tiles API enabled.';
-      try {
-        const r = await fetch('https://tile.googleapis.com/v1/createSession?key=' + encodeURIComponent(k), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mapType: 'satellite', language: 'en-US', region: 'KE', imageFormat: 'jpeg' }) });
-        if (!r.ok) { const j = await r.json().catch(() => ({})); return 'Google refused the key: ' + (j?.error?.message ?? r.status); }
-        const j = await r.json();
-        if (m.getLayer('sat-google')) m.removeLayer('sat-google');
-        if (m.getSource('google')) m.removeSource('google');
-        m.addSource('google', { type: 'raster', tiles: [`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${j.session}&key=${encodeURIComponent(k)}`], tileSize: 256, maxzoom: 21, attribution: 'Imagery © Google' });
-        m.addLayer({ id: 'sat-google', type: 'raster', source: 'google', paint: { 'raster-fade-duration': 150 } }, 'streets');
-        localStorage.setItem(GOOGLE_KEY_STORE, k);
-      } catch (e) { return 'Could not reach Google tiles: ' + String((e as Error)?.message ?? e); }
-    }
     const vis = (id: string, on: boolean) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); };
-    vis('sat', kind === 'esri'); vis('streets', kind === 'streets'); vis('sat-google', kind === 'google');
+    vis('sat', kind === 'esri'); vis('streets', kind === 'streets');
     return null;
   }
 
