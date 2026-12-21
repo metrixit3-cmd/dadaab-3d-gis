@@ -36,11 +36,23 @@ const simp = (f, tol) => { try { return turf.simplify(f, { tolerance: tol, highQ
     if (wM * hM < 14) continue; // sheds / slivers
     const kind = f.properties.kind || 'shelter', k = KMAP[kind] || 's';
     const r = hash(String(f.properties.id || ring[0]));
+    // ---- building type (ESTIMATED: no roof/wall material exists for Dadaab, so it comes from footprint size, shape and use)
+    //  m = makuti / small thatched hut (tiny or round footprint)   l = local build (mud / timber / iron-sheet shelter)
+    //  p = permanent (masonry / large compound, and every public facility)
+    let areaM2 = 0, perim = 0;
+    for (let i = 0; i < ring.length - 1; i++) {
+      const ax = ring[i][0] * 111320 * Math.cos(ring[i][1] * Math.PI / 180), ay = ring[i][1] * 110574, bx = ring[i + 1][0] * 111320 * Math.cos(ring[i][1] * Math.PI / 180), by = ring[i + 1][1] * 110574;
+      areaM2 += ax * by - bx * ay; perim += Math.hypot(bx - ax, by - ay);
+    }
+    areaM2 = Math.abs(areaM2) / 2;
+    const compact = (4 * Math.PI * areaM2) / (perim * perim || 1);
+    const round = (compact >= 0.82 && areaM2 < 60) || (ring.length - 1 >= 8 && compact >= 0.78 && areaM2 < 45);
+    const cls = k !== 's' ? 'p' : areaM2 >= 48 ? 'p' : (areaM2 < 21 || round) ? 'm' : 'l';
     let height;
-    if (k === 's') height = 8 + r * 3;            // houses / shelters 8-11 m
+    if (k === 's') height = cls === 'm' ? 8 + r * 1.5 : cls === 'l' ? 9 + r * 2.5 : 11 + r * 3;   // makuti 8-9.5, local 9-11.5, permanent 11-14 m
     else if (k === 'm' || k === 'w') height = 12 + r * 3; // 12-15 m
     else height = 14 + r * 4;                      // schools, clinics, admin 14-18 m
-    const props = { height: +height.toFixed(1), t: Math.floor(hash('t' + (f.properties.id || ring[0])) * 4) };
+    const props = { height: +height.toFixed(1), t: Math.floor(hash('t' + (f.properties.id || ring[0])) * 4), c: cls };
     if (k !== 's') props.k = k;
     if (k !== 's') { props.id = f.properties.id; if (f.properties.name) props.name = f.properties.name; }
     out.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [ring] } });
@@ -91,7 +103,8 @@ const slimPoly = (name, outName, keep, tol, clip = false) => {
   }
   wr(outName, { type: 'FeatureCollection', features: out });
 };
-slimPoly('waterways.geojson', 'waterways.geojson', ['natural', 'waterway', 'intermittent', 'name'], 0.00003, true);
+slimPoly('waterways.geojson', 'waterways.geojson', ['natural', 'waterway', 'intermittent', 'name'], 0.00003);
+slimPoly('airstrip.geojson', 'airstrip.geojson', ['aeroway', 'name', 'icao'], 0);
 slimPoly('vegetation.geojson', 'vegetation.geojson', ['natural', 'landuse'], 0.00005);
 /* POIs: drop junk, fix spelling + kind, keep the original OSM spelling as a searchable alias */
 {
@@ -117,10 +130,10 @@ slimPoly('vegetation.geojson', 'vegetation.geojson', ['natural', 'landuse'], 0.0
     out.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: rnd(f.geometry.coordinates) } });
   }
   // OSM tags the Dadaab airstrip (survey: "Airstrip") as "Hagadera Airport", 20 km from Hagadera
-  out.push({ type: 'Feature', properties: { id: 'airstrip', name: 'Dadaab Airstrip', kind: 'admin', alias: 'Hagadera Airport' }, geometry: { type: 'Point', coordinates: [40.3179, 0.0582] } });
+  out.push({ type: 'Feature', properties: { id: 'airstrip', name: 'Dadaab Airstrip', kind: 'admin', alias: 'Hagadera Airport' }, geometry: { type: 'Point', coordinates: [40.31737, 0.05873] } }); // centre of the OSM runway
   wr('pois.geojson', { type: 'FeatureCollection', features: out });
 }
-slimPoly('flood-corridor.geojson', 'flood-corridor.geojson', [], 0.00005, true);
+slimPoly('flood-corridor.geojson', 'flood-corridor.geojson', [], 0.00005);
 slimPoly('flood-zones.geojson', 'flood-zones.geojson', ['areaHa'], 0.00005);
 
 /* ------------------------------------------------------------------- lights */

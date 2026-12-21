@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Sun, Moon, Sunrise, Sunset, CloudRain, Footprints, Clapperboard, Route as RouteIcon, Home, Trees, Waves, Satellite, Map as MapIcon, Crosshair, Printer } from 'lucide-react';
 import type { FloodMeta } from '../lib/types';
+import { BUILDING_CLASSES, GOOGLE_KEY_STORE, type Basemap } from '../map/MapEngine';
 
 function timeLabel(h: number) {
   const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
@@ -22,15 +23,25 @@ interface Props {
   touring: boolean; tourLabel: string | null; onTour: () => void;
   routeOpen: boolean; onRoute: () => void; onHome: () => void;
   onPrint: () => void; printing: boolean;
+  basemap: Basemap; onBasemap: (b: Basemap, key?: string) => Promise<string | null>;
 }
 
 export default function ControlHUD(p: Props) {
   const [open, setOpen] = useState(true);
+  const [gKey, setGKey] = useState(() => { try { return localStorage.getItem(GOOGLE_KEY_STORE) ?? ''; } catch { return ''; } });
+  const [askKey, setAskKey] = useState(false);
+  const [bmErr, setBmErr] = useState<string | null>(null);
+  const pick = async (b: Basemap) => {
+    setBmErr(null);
+    if (b === 'google' && !gKey) { setAskKey(true); return; }
+    const e = await p.onBasemap(b, b === 'google' ? gKey : undefined);
+    if (e) { setBmErr(e); setAskKey(b === 'google'); }
+  };
   const ph = phase(p.hour);
   return (
     <div className="pointer-events-auto flex items-start gap-2">
       <div className={`glass overflow-hidden rounded-2xl transition-all duration-300 ${open ? 'w-[300px] p-4' : 'w-0 p-0 border-0'}`} style={{ maxHeight: 'calc(100vh - 110px)', overflowY: open ? 'auto' : 'hidden' }}>
-        <div className="min-w-[268px]">
+        <div className="min-w-[268px] pr-1">
           <div className="mb-1 text-[11px] uppercase tracking-[0.2em] text-amber-300/90">Dadaab · Garissa County</div>
           <h1 className="mb-4 text-lg font-semibold leading-tight">Dadaab 3D GIS</h1>
 
@@ -65,6 +76,23 @@ export default function ControlHUD(p: Props) {
           )}
 
           <section className="mb-4">
+            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-white/45">Base map</div>
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/25 p-1 text-[11px]">
+              <button className={`btn justify-center px-1 ${p.basemap === 'esri' ? 'btn-primary' : ''}`} onClick={() => pick('esri')}>Esri sat</button>
+              <button className={`btn justify-center px-1 ${p.basemap === 'google' ? 'btn-primary' : ''}`} onClick={() => pick('google')}>Google sat</button>
+              <button className={`btn justify-center px-1 ${p.basemap === 'streets' ? 'btn-primary' : ''}`} onClick={() => pick('streets')}>Streets</button>
+            </div>
+            {askKey && (
+              <form className="mt-2 flex gap-1" onSubmit={async (e) => { e.preventDefault(); setBmErr(null); const er = await p.onBasemap('google', gKey); if (er) setBmErr(er); else setAskKey(false); }}>
+                <input value={gKey} onChange={(e) => setGKey(e.target.value)} placeholder="Google Maps API key" aria-label="Google Maps API key" className="min-w-0 flex-1 rounded-lg bg-black/35 px-2 py-1 text-[11px] outline-none ring-1 ring-white/15 focus:ring-amber-300/60" />
+                <button className="btn btn-primary px-2 text-[11px]" type="submit">Use</button>
+              </form>
+            )}
+            {askKey && <p className="mt-1 text-[10.5px] leading-snug text-white/45">Google imagery needs your own key (Map Tiles API enabled). It is kept only in this browser.</p>}
+            {bmErr && <p className="mt-1 text-[10.5px] leading-snug text-rose-300">{bmErr}</p>}
+          </section>
+
+          <section className="mb-4">
             <div className="mb-1.5 text-[11px] uppercase tracking-wider text-white/45">Survey boundary &amp; plots</div>
             <div className="grid grid-cols-2 gap-2">
               <button className={`btn justify-center ${p.survey ? 'btn-on' : ''}`} onClick={() => p.setSurvey(!p.survey)} aria-pressed={p.survey}><MapIcon size={13} /> {p.survey ? 'Layer on' : 'Layer off'}</button>
@@ -80,6 +108,16 @@ export default function ControlHUD(p: Props) {
             <button className="btn btn-primary col-span-2 justify-center" onClick={p.onPrint} disabled={p.printing}><Printer size={13} /> {p.printing ? 'Preparing print…' : 'Print map'}</button>
           </section>
           {p.streetPick && <p className="mt-2 text-[11px] text-amber-200/90">Click anywhere on the map to drop to ground level (2 m eye height).</p>}
+
+          <section className="mt-4 rounded-xl bg-black/20 p-2.5">
+            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-white/45">Buildings (estimated)</div>
+            <ul className="space-y-1">
+              {BUILDING_CLASSES.map((c) => (
+                <li key={c.id} className="flex items-center gap-2 text-[11.5px] leading-tight"><span className="h-3 w-3 shrink-0 rounded-sm ring-1 ring-white/25" style={{ background: c.color }} />{c.label}</li>
+              ))}
+            </ul>
+            <p className="mt-1.5 text-[10px] leading-snug text-white/40">Type is inferred from footprint size and shape. No open dataset records roof or wall material.</p>
+          </section>
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/45">
             <span className="flex items-center gap-1"><Trees size={12} /> {p.treeCount ? p.treeCount.toLocaleString('en') + ' 3D trees' : 'growing trees…'}</span>

@@ -46,7 +46,9 @@ export default function PrintMap({ cap, rainy, survey, routeLabel, onClose }: Pr
   const tilted = cap.pitch > 10;
 
   const legend: [string, string][] = [
-    ['#d9b679', '3D buildings'],
+    ['#e0c13a', 'Makuti / thatched hut (est.)'],
+    ['#b85a3a', 'Local build: mud, timber, iron sheet (est.)'],
+    ['#ebe6d8', 'Permanent building (est.)'],
     ['#ffb627', 'Roads'],
     ['#2f9e9a', 'Schools, clinics & services'],
   ];

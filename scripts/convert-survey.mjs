@@ -72,7 +72,9 @@ async function fromDwg(file) {
   // boundary-type linework, merged per layer into MultiLineString
   const byLayer = {};
   for (const l of lines) (byLayer[l.layer] ||= []).push([toLL(l.a.x, l.a.y), toLL(l.b.x, l.b.y)]);
-  const pretty = { Boundary: 'Survey boundary', KU_BOUND: 'Planned area boundary', Airstrip: 'Airstrip', RD: 'Road reserve', RD0: 'Road reserve', cemetery: 'Cemetery', cemetery0: 'Cemetery', cemetery1: 'Cemetery', fc: 'Fenced compound' };
+  const pretty = { Boundary: 'Survey boundary', KU_BOUND: 'Planned area boundary', Airstrip: 'Airstrip reserve (per survey plan)', RD: 'Road reserve', RD0: 'Road reserve', cemetery: 'Cemetery', cemetery0: 'Cemetery', cemetery1: 'Cemetery', fc: 'Fenced compound' };
+  // NOTE: the plan's "Airstrip" linework sits ~250 m north-east of the runway visible on imagery, so it is kept only as a muted,
+  // dashed "reserve per plan" line; the runway itself is drawn from OSM (airstrip.geojson)
   for (const [layer, coordinates] of Object.entries(byLayer))
     features.push({ type: 'Feature', properties: { kind: 'boundary', name: pretty[layer] || layer, layer, length_m: 0, source: SOURCE }, geometry: { type: 'MultiLineString', coordinates } });
 

@@ -5,7 +5,7 @@ import type { DadaabData, PickedPlace, RouteResult, SearchHit } from './lib/type
 import { describePlace } from './lib/geo';
 import { routeOSRM } from './lib/routing';
 import { nearbyPhotos, type GroundPhoto } from './lib/photos';
-import { MapEngine, type MapCapture } from './map/MapEngine';
+import { MapEngine, type MapCapture, type Basemap } from './map/MapEngine';
 import ControlHUD from './components/ControlHUD';
 import SearchBar from './components/SearchBar';
 import InfoCard from './components/InfoCard';
@@ -27,6 +27,7 @@ export default function App() {
 
   const [hour, setHour] = useState(11);
   const [rainy, setRainy] = useState(false);
+  const [basemap, setBasemap] = useState<Basemap>('esri');
   const [treeCount, setTreeCount] = useState(0);
   const [picked, setPicked] = useState<PickedPlace | null>(null);
   const [streetPick, setStreetPick] = useState(false);
@@ -154,6 +155,7 @@ export default function App() {
                   onTour={() => (touring ? engine.current?.tour.stop() : (setPicked(null), engine.current?.setPin(null), engine.current?.tour.start()))}
                   routeOpen={routeOpen} onRoute={() => setRouteOpen((o) => !o)} onHome={() => engine.current?.home()}
                   onPrint={doPrint} printing={capturing}
+                  basemap={basemap} onBasemap={async (b, key) => { const e = await engine.current?.setBasemap(b, key); if (!e) setBasemap(b); return e ?? null; }}
                 />
               </div>
               <div className="pointer-events-none absolute bottom-10 right-3 z-10 flex flex-col items-end gap-3">

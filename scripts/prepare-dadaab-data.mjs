@@ -28,11 +28,11 @@ const roundCoords = (c) => (typeof c[0] === 'number' ? [r6(c[0]), r6(c[1])] : c.
 // (see LOCATION-AUDIT.md). Radii roughly match the built-up extent of each camp.
 const ZONES = [
   { id: 'dadaab-town', name: 'Dadaab Town', lat: 0.0527, lng: 40.307, radiusKm: 3.5, blurb: 'Administrative and market hub of Dadaab sub-county, on the Garissa–Dadaab road.' },
-  { id: 'ifo', name: 'Ifo Camp', lat: 0.1133, lng: 40.3157, radiusKm: 3, blurb: 'The oldest of the Dadaab refugee camps, established in 1991.' },
-  { id: 'ifo2', name: 'Ifo 2 Camp', lat: 0.1459, lng: 40.3185, radiusKm: 2.5, blurb: 'Camp immediately north of Ifo (OpenStreetMap: Ifo 2 Refugee Camp).' },
-  { id: 'dagahaley', name: 'Dagahaley Camp', lat: 0.1895, lng: 40.2858, radiusKm: 5.5, blurb: 'Northern camp; subject of the March 2023 satellite flood assessment.' },
-  { id: 'hagadera', name: 'Hagadera Camp', lat: 0.0031, lng: 40.3702, radiusKm: 4.5, blurb: 'Southern camp of the Dadaab complex.' },
-  { id: 'kambioos', name: 'Kambioos Camp', lat: -0.0422, lng: 40.3812, radiusKm: 2.5, blurb: 'Camp south of Hagadera (OpenStreetMap: Kambioos Refugee Camp).' },
+  { id: 'ifo', name: 'Ifo Camp', lat: 0.1133, lng: 40.3157, radiusKm: 3, blurb: 'One of the three Dadaab camps (the complex was established in 1991). In Lagdera (Dadaab) district.' },
+  { id: 'ifo2', name: 'Ifo 2 Camp', lat: 0.1459, lng: 40.3185, radiusKm: 2.5, blurb: 'Ifo 2: the integrated settlement developed north of Ifo to take new arrivals (UNHCR).' },
+  { id: 'dagahaley', name: 'Dagahaley Camp', lat: 0.1895, lng: 40.2858, radiusKm: 5.5, blurb: 'One of the three Dadaab camps, in Lagdera (Dadaab) district. Covered by the March 2023 satellite flood assessment.' },
+  { id: 'hagadera', name: 'Hagadera Camp', lat: 0.0031, lng: 40.3702, radiusKm: 4.5, blurb: 'One of the three Dadaab camps; lies in the neighbouring Fafi district (UNHCR).' },
+  { id: 'kambioos', name: 'Kambioos Camp', lat: -0.0422, lng: 40.3812, radiusKm: 2.5, blurb: 'Extension camp south of Hagadera, developed 2011-2013 (Kenya DRS). UNHCR now lists three camps plus the Ifo 2 settlement.' },
   { id: 'lagh-dera', name: 'Lagh Dera Corridor', lat: 0.062, lng: 40.285, radiusKm: 5, blurb: 'Seasonal riverbed (laga) that carries flash floods past the camps in the rains.' },
 ];
 write('zones.json', ZONES);
@@ -281,6 +281,10 @@ async function fetchOsm() {
   const water = await fetchLayer('waterways', (b) => `way["waterway"](${b});way["natural"="water"](${b});relation["natural"="water"](${b});way["natural"="wetland"](${b});`, { polygonIfClosed: true });
   const wf = water.map((f) => ({ type: 'Feature', geometry: f.geometry, properties: { id: f.properties.osmId, waterway: f.properties.waterway, natural: f.properties.natural, name: f.properties.name, intermittent: f.properties.intermittent } }));
   write('waterways.geojson', turf.featureCollection(wf));
+
+  // Dadaab airstrip (ICAO HKDA): OSM has the runway + aerodrome outline traced from imagery. OSM names the aerodrome "Hagadera Airport" (a mis-name).
+  const aero = await fetchLayer('aeroway', (b) => `nwr["aeroway"~"^(aerodrome|runway)$"](${b});`, { polygonIfClosed: true }, [1, 1]);
+  write('airstrip.geojson', turf.featureCollection(aero.filter((f) => f.geometry.type !== 'Point' && f.properties.aeroway).map((f) => ({ type: 'Feature', geometry: f.geometry, properties: { aeroway: f.properties.aeroway, name: 'Dadaab Airstrip', icao: f.properties.icao } }))));
 
   const veg = await fetchLayer('vegetation', (b) => `node["natural"="tree"](${b});way["natural"~"^(scrub|wood|tree_row|grassland|heath)$"](${b});way["landuse"~"^(forest|meadow|grass|orchard|farmland)$"](${b});relation["landuse"~"^(forest|meadow)$"](${b});relation["natural"~"^(scrub|wood)$"](${b});`, { polygonIfClosed: true });
   write('vegetation.geojson', turf.featureCollection(veg.map((f) => ({ type: 'Feature', geometry: f.geometry, properties: pick(f.properties, ['natural', 'landuse']) }))));

@@ -14,7 +14,15 @@ const KIND_NAME: Record<string, string> = { s: 'shelter', c: 'school', h: 'healt
 export const KIND_COLORS: Record<string, string> = {
   shelter: '#c8643c', market: '#f0a830', health: '#25c2b0', school: '#3a63d8', admin: '#5a55d0', worship: '#e8e3cf',
 };
-export const SURVEY_LAYERS = ['survey-fill', 'survey-outline', 'survey-bldg', 'survey-boundary-casing', 'survey-boundary', 'survey-plot-labels', 'survey-landmark-dots', 'survey-landmarks', 'survey-selected'];
+/** Building types. ESTIMATED from footprint size/shape (no roof or wall material exists in any open dataset for Dadaab). */
+export const BUILDING_CLASSES: { id: 'm' | 'l' | 'p'; label: string; hint: string; color: string }[] = [
+  { id: 'm', label: 'Makuti / thatched hut', hint: 'very small or round footprint', color: '#e0c13a' },
+  { id: 'l', label: 'Local build (mud, timber, iron sheet)', hint: 'typical house or shelter', color: '#b85a3a' },
+  { id: 'p', label: 'Permanent (masonry / large compound)', hint: 'large footprint', color: '#ebe6d8' },
+];
+export type Basemap = 'esri' | 'streets' | 'google';
+export const GOOGLE_KEY_STORE = 'dd_gmaps_key';
+export const SURVEY_LAYERS = ['survey-fill', 'survey-outline', 'survey-bldg', 'survey-boundary-casing', 'survey-boundary', 'survey-airstrip-reserve', 'survey-plot-labels', 'survey-landmark-dots', 'survey-landmarks', 'survey-selected'];
 
 export interface EngineEvents {
   onPick: (lng: number, lat: number, feature?: { name?: string; kind?: string }) => void;
@@ -92,12 +100,14 @@ export class MapEngine {
       pitch: HOME.pitch,
       bearing: HOME.bearing,
       maxPitch: 85,
-      minZoom: 8,
-      maxBounds: [[39.9, -0.45], [40.75, 0.5]],
+      // NOTE: no maxBounds. A bounds box smaller than the viewport makes MapLibre silently raise the zoom and recentre the camera
+      // (it snapped zoom 8-9 up to 9.7), which felt like the map zooming and scrolling by itself.
+      minZoom: 9.3,
       canvasContextAttributes: { antialias: false, powerPreference: 'high-performance' },
       pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
       attributionControl: { compact: true },
     } as any);
+    if (import.meta.env.DEV) (window as any).__dd = this; // dev-only handle for debugging
     this.map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     this.map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
@@ -153,13 +163,24 @@ export class MapEngine {
     // Sources are given as URLs so the worker fetches/parses them (keeps the main thread free)
     const B = new URL(import.meta.env.BASE_URL + 'data/', window.location.href).href; // absolute: sources are fetched inside the worker
     const addSrc = (id: string, file: string, extra: object = {}) => m.addSource(id, { type: 'geojson', data: B + file, ...extra } as any);
-    addSrc('roads', 'roads.geojson', { maxzoom: 15 }); addSrc('waterways', 'waterways.geojson');
+    addSrc('roads', 'roads.geojson', { maxzoom: 15 }); addSrc('waterways', 'waterways.geojson'); addSrc('airstrip', 'airstrip.geojson');
     addSrc('flood-extent', 'flood-zones.geojson'); addSrc('flood-corr', 'flood-corridor.geojson'); addSrc('pois', 'pois.geojson');
     addSrc('survey', 'dadaab-survey.geojson', { maxzoom: 17, tolerance: 0.4 });
     m.addSource('zones', { type: 'geojson', data: { type: 'FeatureCollection', features: d.zones.map((z, i) => ({ type: 'Feature', properties: { name: z.name, id: z.id, prio: /town/i.test(z.name) ? 0 : /dera/i.test(z.name) ? 3 : 1 + i * 0.1 }, geometry: { type: 'Point', coordinates: [z.lng, z.lat] } })) } });
     m.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addSource('route-corridor', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     addSrc('lights', 'lights.geojson', { maxzoom: 14 });
+
+    // alternative base maps (switched from the panel); 'sat' stays the default Esri imagery
+    m.addSource('streets', { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' });
+    m.addLayer({ id: 'streets', type: 'raster', source: 'streets', layout: { visibility: 'none' } });
+
+    // Dadaab airstrip (ICAO HKDA): runway + aerodrome outline traced from imagery in OpenStreetMap
+    const aeroF = (t: string): any => ['==', ['get', 'aeroway'], t];
+    m.addLayer({ id: 'airstrip-area', type: 'fill', source: 'airstrip', filter: aeroF('aerodrome'), paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.06 } });
+    m.addLayer({ id: 'airstrip-area-line', type: 'line', source: 'airstrip', filter: aeroF('aerodrome'), paint: { 'line-color': '#ffd27a', 'line-width': 1.2, 'line-dasharray': [3, 2], 'line-opacity': 0.85 } });
+    m.addLayer({ id: 'airstrip-runway', type: 'fill', source: 'airstrip', filter: aeroF('runway'), paint: { 'fill-color': '#2d3338', 'fill-opacity': 0.45 } });
+    m.addLayer({ id: 'airstrip-runway-line', type: 'line', source: 'airstrip', filter: aeroF('runway'), paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 17, 2.2], 'line-opacity': 0.9 } });
 
     // water bodies & waterways
     m.addLayer({ id: 'water-poly', type: 'fill', source: 'waterways', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#2f7fa5', 'fill-opacity': 0.55 } });
@@ -178,8 +199,9 @@ export class MapEngine {
     m.addLayer({ id: 'roads-glow', type: 'line', source: 'roads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffae3a', 'line-width': widthExpr(3.2), 'line-blur': 6, 'line-opacity': 0.08 } });
     // survey parcels sit under the road casing so the road network always reads on top
     this.addSurveyUnderlay();
-    m.addLayer({ id: 'roads-casing', type: 'line', source: 'roads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1a1208', 'line-width': widthExpr(1.55), 'line-opacity': 0.88 } });
-    m.addLayer({ id: 'roads-line', type: 'line', source: 'roads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', majorF, '#ffb627', midF, '#ffe08a', '#ffffff'], 'line-width': widthExpr(1), 'line-opacity': 0.95 } });
+    const minorFade = (hi: number): any => ['interpolate', ['linear'], ['zoom'], 11.5, ['case', ['any', majorF, midF], hi, 0], 14, hi];
+    m.addLayer({ id: 'roads-casing', type: 'line', source: 'roads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1a1208', 'line-width': widthExpr(1.55), 'line-opacity': minorFade(0.88) } });
+    m.addLayer({ id: 'roads-line', type: 'line', source: 'roads', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', majorF, '#ffb627', midF, '#ffe08a', '#ffffff'], 'line-width': widthExpr(1), 'line-opacity': minorFade(0.95) } });
     m.addLayer({ id: 'roads-label', type: 'symbol', source: 'roads', minzoom: 13, filter: ['has', 'name'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 18, 14], 'text-letter-spacing': 0.06, 'text-max-angle': 35 }, paint: { 'text-color': '#fff6dd', 'text-halo-color': 'rgba(10,14,12,.9)', 'text-halo-width': 1.6 } });
 
     // buildings are added lazily (see addBuildings) so the first paint never waits for the 22 MB footprint file
@@ -235,8 +257,8 @@ export class MapEngine {
     if (!m.getLayer('lights-glow')) return;
     this.buildingsAdded = true;
     m.addSource('buildings', { type: 'geojson', data: new URL(import.meta.env.BASE_URL + 'data/buildings.geojson', window.location.href).href, maxzoom: 15, buffer: 4, tolerance: 2 } as any);
-    const t: any = ['coalesce', ['get', 'tone'], ['get', 't'], 0];
-    const home: any = ['match', t, 0, '#c8643c', 1, '#d9b679', 2, '#efe2c0', '#2f9e9a'];
+    const [mk, lc, pm] = BUILDING_CLASSES;
+    const home: any = ['match', ['coalesce', ['get', 'c'], 'l'], 'm', mk.color, 'p', pm.color, lc.color];
     const color: any = ['match', ['coalesce', ['get', 'k'], 's'], 'c', KIND_COLORS.school, 'h', KIND_COLORS.health, 'a', KIND_COLORS.admin, 'm', KIND_COLORS.market, 'w', KIND_COLORS.worship, home];
     const height: any = ['coalesce', ['get', 'height'], 10];
     m.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'buildings', minzoom: 13.5, paint: { 'fill-extrusion-color': color, 'fill-extrusion-height': height, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true } }, 'lights-glow');
@@ -255,11 +277,37 @@ export class MapEngine {
   private addSurveyOverlay() {
     const m = this.map;
     m.addLayer({ id: 'survey-bldg', type: 'line', source: 'survey', minzoom: 15, filter: ['==', ['get', 'kind'], 'building'], paint: { 'line-color': '#ff8a5b', 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 0.6, 19, 1.8], 'line-opacity': 0.9 } });
-    m.addLayer({ id: 'survey-boundary-casing', type: 'line', source: 'survey', filter: ['==', ['get', 'kind'], 'boundary'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1a0f05', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3, 16, 7], 'line-opacity': 0.8 } });
-    m.addLayer({ id: 'survey-boundary', type: 'line', source: 'survey', filter: ['==', ['get', 'kind'], 'boundary'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff4d6d', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.4, 16, 3.4] } });
+    const bnd: any = ['all', ['==', ['get', 'kind'], 'boundary'], ['!=', ['get', 'layer'], 'Airstrip']];
+    m.addLayer({ id: 'survey-boundary-casing', type: 'line', source: 'survey', filter: bnd, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1a0f05', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.2, 16, 5], 'line-opacity': 0.7 } });
+    m.addLayer({ id: 'survey-boundary', type: 'line', source: 'survey', filter: bnd, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'layer'], 'KU_BOUND', '#ffb04d', '#ff4d6d'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 16, 2.6] } });
+    // the plan's airstrip linework sits ~300 m north of the runway seen on imagery, so it is drawn as a muted dashed reserve line only
+    m.addLayer({ id: 'survey-airstrip-reserve', type: 'line', source: 'survey', minzoom: 12, filter: ['==', ['get', 'layer'], 'Airstrip'], paint: { 'line-color': '#ffd27a', 'line-width': 1.2, 'line-dasharray': [4, 3], 'line-opacity': 0.7 } });
     m.addLayer({ id: 'survey-plot-labels', type: 'symbol', source: 'survey', minzoom: 16.6, filter: ['all', ['==', ['get', 'kind'], 'parcel'], ['!=', ['get', 'plot_no'], ''], ['<', ['get', 'area_m2'], 40000]], layout: { 'text-field': ['get', 'plot_no'], 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16.6, 10, 19, 14], 'text-padding': 2 }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(20,12,0,.9)', 'text-halo-width': 1.5 } });
-    m.addLayer({ id: 'survey-landmark-dots', type: 'circle', source: 'survey', minzoom: 12.5, filter: ['==', ['get', 'kind'], 'landmark'], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.5, 3, 17, 6], 'circle-color': ['match', ['get', 'status'], 'proposed', '#ffb04d', '#00e5ff'], 'circle-stroke-color': '#04222b', 'circle-stroke-width': 1.5 } });
-    m.addLayer({ id: 'survey-landmarks', type: 'symbol', source: 'survey', minzoom: 14.5, filter: ['==', ['get', 'kind'], 'landmark'], layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 11, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-max-width': 8, 'text-optional': true }, paint: { 'text-color': ['match', ['get', 'status'], 'proposed', '#ffe2b8', '#c9f7ff'], 'text-halo-color': 'rgba(4,34,43,.95)', 'text-halo-width': 1.6 } });
+    m.addLayer({ id: 'survey-landmark-dots', type: 'circle', source: 'survey', minzoom: 14.5, filter: ['==', ['get', 'kind'], 'landmark'], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.5, 3, 17, 6], 'circle-color': ['match', ['get', 'status'], 'proposed', '#ffb04d', '#00e5ff'], 'circle-stroke-color': '#04222b', 'circle-stroke-width': 1.5 } });
+    m.addLayer({ id: 'survey-landmarks', type: 'symbol', source: 'survey', minzoom: 16, filter: ['==', ['get', 'kind'], 'landmark'], layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 10.5, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-max-width': 7, 'text-optional': true }, paint: { 'text-color': ['match', ['get', 'status'], 'proposed', '#ffe2b8', '#c9f7ff'], 'text-halo-color': 'rgba(4,34,43,.95)', 'text-halo-width': 1.6 } });
+  }
+
+  /** Switch the base imagery. Google needs the user's own Map Tiles API key (session token + tiles); returns an error string or null. */
+  async setBasemap(kind: Basemap, key?: string): Promise<string | null> {
+    await this.loaded;
+    const m = this.map;
+    if (kind === 'google') {
+      const k = (key ?? localStorage.getItem(GOOGLE_KEY_STORE) ?? '').trim();
+      if (!k) return 'Paste a Google Maps Platform API key with the Map Tiles API enabled.';
+      try {
+        const r = await fetch('https://tile.googleapis.com/v1/createSession?key=' + encodeURIComponent(k), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mapType: 'satellite', language: 'en-US', region: 'KE', imageFormat: 'jpeg' }) });
+        if (!r.ok) { const j = await r.json().catch(() => ({})); return 'Google refused the key: ' + (j?.error?.message ?? r.status); }
+        const j = await r.json();
+        if (m.getLayer('sat-google')) m.removeLayer('sat-google');
+        if (m.getSource('google')) m.removeSource('google');
+        m.addSource('google', { type: 'raster', tiles: [`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${j.session}&key=${encodeURIComponent(k)}`], tileSize: 256, maxzoom: 21, attribution: 'Imagery © Google' });
+        m.addLayer({ id: 'sat-google', type: 'raster', source: 'google', paint: { 'raster-fade-duration': 150 } }, 'streets');
+        localStorage.setItem(GOOGLE_KEY_STORE, k);
+      } catch (e) { return 'Could not reach Google tiles: ' + String((e as Error)?.message ?? e); }
+    }
+    const vis = (id: string, on: boolean) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); };
+    vis('sat', kind === 'esri'); vis('streets', kind === 'streets'); vis('sat-google', kind === 'google');
+    return null;
   }
 
   setSurveyVisible(on: boolean) {
@@ -426,9 +474,9 @@ export class MapEngine {
     cancelAnimationFrame(this.dashRaf);
     const seq: number[][] = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0], [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
     const tick = (now: number) => {
-      if (!this.hasRoute) return;
+      if (!this.hasRoute || this.destroyed) return;
       const i = Math.floor(now / 90) % seq.length;
-      if (i !== this.dashT) { this.dashT = i; this.map.setPaintProperty('route-flow', 'line-dasharray', seq[i]); }
+      if (i !== this.dashT && this.map.getLayer('route-flow')) { this.dashT = i; try { this.map.setPaintProperty('route-flow', 'line-dasharray', seq[i]); } catch { /* style reloading */ } }
       this.dashRaf = requestAnimationFrame(tick);
     };
     this.dashRaf = requestAnimationFrame(tick);
