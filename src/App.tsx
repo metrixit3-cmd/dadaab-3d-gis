@@ -140,7 +140,7 @@ export default function App() {
   return (
     <div className="relative h-full w-full">
       <div ref={host} className="absolute inset-0" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
-      {printCap && <PrintMap cap={printCap} rainy={rainy} survey={survey} routeLabel={route ? `${route.from?.name ?? 'Start'} → ${route.to?.name ?? 'End'}` : null} onClose={() => setPrintCap(null)} />}
+      {printCap && <PrintMap cap={printCap} rainy={rainy} survey={survey} contourStep={contours ? contourStep : null} routeLabel={route ? `${route.from?.name ?? 'Start'} → ${route.to?.name ?? 'End'}` : null} onClose={() => setPrintCap(null)} />}
       {err && data && <div className="absolute bottom-16 left-1/2 z-50 max-w-xl -translate-x-1/2 rounded-lg border border-red-400/40 bg-red-950/90 px-4 py-2 text-sm text-red-100" onClick={() => setErr(null)}>Map problem: {err} <span className="opacity-60">(click to dismiss)</span></div>}
       {!data && <div className="absolute inset-0 z-20 grid place-items-center"><div className="flex flex-col items-center gap-3 text-sm text-amber-100/80"><Loader2 className="animate-spin" /><div>Loading Dadaab 3D GIS…</div><ProgressBar pct={progress} /></div></div>}
       {data && !mapReady && !err && <div className="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center"><div className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{stage}… <span className="font-mono text-white/60">{progress}%</span></div></div>}

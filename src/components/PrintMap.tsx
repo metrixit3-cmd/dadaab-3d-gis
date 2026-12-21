@@ -7,6 +7,8 @@ interface Props {
   cap: MapCapture;
   rainy: boolean;
   survey: boolean;
+  /** contour interval in metres while the contour layer is on, otherwise null */
+  contourStep: number | null;
   routeLabel: string | null;
   onClose: () => void;
 }
@@ -16,7 +18,7 @@ const NICE = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 function fmtDist(m: number) { return m >= 1000 ? `${m / 1000} km` : `${m} m`; }
 function fmtCoord(v: number, pos: string, neg: string) { return `${Math.abs(v).toFixed(4)}° ${v >= 0 ? pos : neg}`; }
 
-export default function PrintMap({ cap, rainy, survey, routeLabel, onClose }: Props) {
+export default function PrintMap({ cap, rainy, survey, contourStep, routeLabel, onClose }: Props) {
   const [title, setTitle] = useState('Dadaab, Garissa County');
   const [paper, setPaper] = useState<'A4' | 'A3'>('A4');
   const [landscape, setLandscape] = useState(cap.w >= cap.h);
@@ -54,6 +56,7 @@ export default function PrintMap({ cap, rainy, survey, routeLabel, onClose }: Pr
   ];
   if (survey) legend.push(['#ff4d6d', 'Survey boundary'], ['#ff8a5b', 'Survey buildings'], ['#00e5ff', 'Landmarks']);
   if (routeLabel) legend.push(['#38e1ff', 'Route']);
+  if (contourStep) legend.push(['#fff3c4', `Contours every ${contourStep} m (m above sea level)`]);
   if (rainy) legend.push(['#4aa8ff', 'Flood extent (rainy season)']);
   legend.push(['#6f8a35', 'Acacia trees']);
 
