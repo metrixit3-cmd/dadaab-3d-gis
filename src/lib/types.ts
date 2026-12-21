@@ -21,4 +21,4 @@ export interface RouteResult {
   steps: { text: string; distanceM: number }[];
   from: { lng: number; lat: number; name: string }; to: { lng: number; lat: number; name: string };
 }
-export interface PickedPlace { lng: number; lat: number; name: string; zone: string; flood: 'In mapped flood extent' | 'Near flood extent (<500 m)' | 'Outside mapped flood extent' | 'Not covered by flood analysis'; floodLevel: 'high' | 'elevated' | 'low' | 'unknown'; sub?: string }
+export interface PickedPlace { lng: number; lat: number; name: string; zone: string; flood: 'In mapped flood extent' | 'Near flood extent (<500 m)' | 'Outside mapped flood extent' | 'Not covered by flood analysis'; floodLevel: 'high' | 'elevated' | 'low' | 'unknown'; sub?: string; elevation?: number }

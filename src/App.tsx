@@ -28,6 +28,9 @@ export default function App() {
   const [hour, setHour] = useState(11);
   const [rainy, setRainy] = useState(false);
   const [basemap, setBasemap] = useState<Basemap>('esri');
+  const [contours, setContours] = useState(true);
+  const [contourStep, setContourStep] = useState(10);
+  useEffect(() => { engine.current?.loaded.then(() => engine.current?.setContours(contours, contourStep)); }, [contours, contourStep]);
   const [treeCount, setTreeCount] = useState(0);
   const [picked, setPicked] = useState<PickedPlace | null>(null);
   const [streetPick, setStreetPick] = useState(false);
@@ -82,7 +85,7 @@ export default function App() {
       onPick: (lng, lat, f) => {
         if (streetPickRef.current) { startStreet(lng, lat); return; }
         const d = dataRef.current!;
-        setPicked(describePlace(d, lng, lat, f?.name, f?.kind));
+        setPicked({ ...describePlace(d, lng, lat, f?.name, f?.kind), elevation: e.elevationAt(lng, lat) });
         e.setPin({ lng, lat });
       },
       onStreetMove: (lng, lat) => {
@@ -110,7 +113,7 @@ export default function App() {
   const onSearch = (h: SearchHit) => {
     const e = engine.current, d = dataRef.current; if (!e || !d) return;
     e.flyTo(h.lng, h.lat, { zoom: h.zoom ?? (h.kind === 'zone' ? 14.6 : 17) });
-    setPicked(describePlace(d, h.lng, h.lat, h.label, h.sub));
+    setPicked({ ...describePlace(d, h.lng, h.lat, h.label, h.sub), elevation: engine.current?.elevationAt(h.lng, h.lat) });
     e.setPin({ lng: h.lng, lat: h.lat });
   };
 
@@ -155,6 +158,7 @@ export default function App() {
                   onTour={() => (touring ? engine.current?.tour.stop() : (setPicked(null), engine.current?.setPin(null), engine.current?.tour.start()))}
                   routeOpen={routeOpen} onRoute={() => setRouteOpen((o) => !o)} onHome={() => engine.current?.home()}
                   onPrint={doPrint} printing={capturing}
+                  contours={contours} setContours={setContours} contourStep={contourStep} setContourStep={setContourStep}
                   basemap={basemap} onBasemap={async (b) => { const e = await engine.current?.setBasemap(b); if (!e) setBasemap(b); return e ?? null; }}
                 />
               </div>

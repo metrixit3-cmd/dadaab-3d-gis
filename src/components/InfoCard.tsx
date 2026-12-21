@@ -17,6 +17,7 @@ export default function InfoCard({ place, onClose, onDirections, onStreet, onFro
         <button onClick={onClose} aria-label="Close" className="opacity-60 hover:opacity-100"><X size={16} /></button>
       </div>
       <dl className="mt-3 space-y-1.5 text-xs">
+        {place.elevation != null && <div className="flex justify-between gap-3"><dt className="text-white/50">Elevation</dt><dd className="font-mono">{place.elevation} m above sea level</dd></div>}
         <div className="flex justify-between gap-3"><dt className="text-white/50">Coordinates</dt><dd className="font-mono">{place.lat.toFixed(5)}°N, {place.lng.toFixed(5)}°E</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-white/50">Zone</dt><dd className="text-right">{place.zone}</dd></div>
         <div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-1 text-white/50"><Waves size={12} /> Flood risk</dt>

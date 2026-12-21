@@ -20,6 +20,7 @@ export const BUILDING_CLASSES: { id: 'm' | 'l' | 'p'; label: string; hint: strin
   { id: 'l', label: 'Local build (mud, timber, iron sheet)', hint: 'typical house or shelter', color: '#b85a3a' },
   { id: 'p', label: 'Permanent (masonry / large compound)', hint: 'large footprint', color: '#ebe6d8' },
 ];
+export const CONTOUR_INTERVALS = [10, 20, 50, 100] as const;
 export type Basemap = 'esri' | 'streets';
 export const SURVEY_LAYERS = ['survey-fill', 'survey-outline', 'survey-bldg', 'survey-boundary-casing', 'survey-boundary', 'survey-airstrip-reserve', 'survey-plot-labels', 'survey-landmark-dots', 'survey-landmarks', 'survey-selected'];
 
@@ -162,6 +163,7 @@ export class MapEngine {
     // Sources are given as URLs so the worker fetches/parses them (keeps the main thread free)
     const B = new URL(import.meta.env.BASE_URL + 'data/', window.location.href).href; // absolute: sources are fetched inside the worker
     const addSrc = (id: string, file: string, extra: object = {}) => m.addSource(id, { type: 'geojson', data: B + file, ...extra } as any);
+    addSrc('contours', 'contours.geojson');
     addSrc('roads', 'roads.geojson', { maxzoom: 15 }); addSrc('waterways', 'waterways.geojson'); addSrc('airstrip', 'airstrip.geojson');
     addSrc('flood-extent', 'flood-zones.geojson'); addSrc('flood-corr', 'flood-corridor.geojson'); addSrc('pois', 'pois.geojson');
     addSrc('survey', 'dadaab-survey.geojson', { maxzoom: 17, tolerance: 0.4 });
@@ -180,6 +182,10 @@ export class MapEngine {
     m.addLayer({ id: 'airstrip-area-line', type: 'line', source: 'airstrip', filter: aeroF('aerodrome'), paint: { 'line-color': '#ffd27a', 'line-width': 1.2, 'line-dasharray': [3, 2], 'line-opacity': 0.85 } });
     m.addLayer({ id: 'airstrip-runway', type: 'fill', source: 'airstrip', filter: aeroF('runway'), paint: { 'fill-color': '#2d3338', 'fill-opacity': 0.45 } });
     m.addLayer({ id: 'airstrip-runway-line', type: 'line', source: 'airstrip', filter: aeroF('runway'), paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 17, 2.2], 'line-opacity': 0.9 } });
+
+    // elevation contours (from the same DEM as the 3D terrain); interval is switched with setContours()
+    m.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', minzoom: 9.5, filter: ['==', ['%', ['get', 'elev'], 10], 0], layout: { 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.45, 14, 0.85], 'line-width': ['case', ['==', ['%', ['get', 'elev'], 50], 0], 1.8, 1] } });
+    m.addLayer({ id: 'contour-labels', type: 'symbol', source: 'contours', minzoom: 11, filter: ['==', ['%', ['get', 'elev'], 10], 0], layout: { 'symbol-placement': 'line', 'symbol-spacing': 220, 'text-field': ['concat', ['to-string', ['get', 'elev']], ' m'], 'text-font': ['Open Sans Semibold'], 'text-size': 10.5, 'text-max-angle': 70, 'text-padding': 3 }, paint: { 'text-color': '#fff7d6', 'text-halo-color': 'rgba(20,14,0,.85)', 'text-halo-width': 1.5 } });
 
     // water bodies & waterways
     m.addLayer({ id: 'water-poly', type: 'fill', source: 'waterways', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#2f7fa5', 'fill-opacity': 0.55 } });
@@ -293,6 +299,18 @@ export class MapEngine {
     const vis = (id: string, on: boolean) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); };
     vis('sat', kind === 'esri'); vis('streets', kind === 'streets');
     return null;
+  }
+
+  /** Show/hide elevation contours; `interval` is in metres (a multiple of 10). */
+  setContours(on: boolean, interval: number) {
+    const m = this.map, f: any = ['==', ['%', ['get', 'elev'], interval], 0];
+    for (const id of ['contour-lines', 'contour-labels']) if (m.getLayer(id)) { m.setFilter(id, f); m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+  }
+
+  /** Ground height above sea level in metres (the map exaggerates terrain by EXAG, so undo that). */
+  elevationAt(lng: number, lat: number): number | undefined {
+    const v = this.map.queryTerrainElevation([lng, lat]);
+    return v == null || !Number.isFinite(v) ? undefined : Math.round(v / EXAG);
   }
 
   setSurveyVisible(on: boolean) {
