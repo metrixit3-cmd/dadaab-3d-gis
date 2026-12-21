@@ -1,7 +1,7 @@
 import { X, Navigation, Footprints, MapPin, Waves, MapPinned } from 'lucide-react';
 import type { PickedPlace } from '../lib/types';
 
-const LV = { high: 'bg-red-500/80', elevated: 'bg-amber-500/80', low: 'bg-emerald-600/80' } as const;
+const LV = { high: 'bg-red-500/80', elevated: 'bg-amber-500/80', low: 'bg-emerald-600/80', unknown: 'bg-slate-500/80' } as const;
 
 export default function InfoCard({ place, onClose, onDirections, onStreet, onFrom }: {
   place: PickedPlace; onClose: () => void; onDirections: () => void; onStreet: () => void; onFrom: () => void;
@@ -21,6 +21,7 @@ export default function InfoCard({ place, onClose, onDirections, onStreet, onFro
         <div className="flex justify-between gap-3"><dt className="text-white/50">Zone</dt><dd className="text-right">{place.zone}</dd></div>
         <div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-1 text-white/50"><Waves size={12} /> Flood risk</dt>
           <dd className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${LV[place.floodLevel]}`}>{place.flood}</dd></div>
+        {place.floodLevel === 'unknown' && <p className="text-[10.5px] leading-snug text-white/45">The satellite flood analysis only covers the Dagahaley area, so there is no flood data for this spot (it is not necessarily safe).</p>}
       </dl>
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="btn btn-primary" onClick={onDirections}><Navigation size={13} /> Directions</button>

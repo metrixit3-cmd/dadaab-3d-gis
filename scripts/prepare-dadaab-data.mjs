@@ -24,11 +24,15 @@ const r6 = (n) => Math.round(n * 1e6) / 1e6;
 const roundCoords = (c) => (typeof c[0] === 'number' ? [r6(c[0]), r6(c[1])] : c.map(roundCoords));
 
 /* ------------------------------------------------------------------ zones */
+// Zone centres are the OpenStreetMap camp/town nodes cross-checked against the centre of the mapped building clusters
+// (see LOCATION-AUDIT.md). Radii roughly match the built-up extent of each camp.
 const ZONES = [
-  { id: 'dadaab-town', name: 'Dadaab Town', lat: 0.0512, lng: 40.3129, radiusKm: 3.5, blurb: 'Administrative and market hub of Dadaab sub-county, on the Garissa–Dadaab road.' },
-  { id: 'ifo', name: 'Ifo Camp', lat: 0.0885, lng: 40.3045, radiusKm: 3.5, blurb: 'The oldest of the Dadaab refugee camps, established in 1991.' },
-  { id: 'dagahaley', name: 'Dagahaley Camp', lat: 0.1815, lng: 40.292, radiusKm: 4, blurb: 'Northern camp; subject of the March 2023 satellite flood assessment.' },
-  { id: 'hagadera', name: 'Hagadera Camp', lat: -0.0245, lng: 40.348, radiusKm: 4, blurb: 'Southern camp, home to the largest hospital complex in the area.' },
+  { id: 'dadaab-town', name: 'Dadaab Town', lat: 0.0527, lng: 40.307, radiusKm: 3.5, blurb: 'Administrative and market hub of Dadaab sub-county, on the Garissa–Dadaab road.' },
+  { id: 'ifo', name: 'Ifo Camp', lat: 0.1133, lng: 40.3157, radiusKm: 3, blurb: 'The oldest of the Dadaab refugee camps, established in 1991.' },
+  { id: 'ifo2', name: 'Ifo 2 Camp', lat: 0.1459, lng: 40.3185, radiusKm: 2.5, blurb: 'Camp immediately north of Ifo (OpenStreetMap: Ifo 2 Refugee Camp).' },
+  { id: 'dagahaley', name: 'Dagahaley Camp', lat: 0.1895, lng: 40.2858, radiusKm: 5.5, blurb: 'Northern camp; subject of the March 2023 satellite flood assessment.' },
+  { id: 'hagadera', name: 'Hagadera Camp', lat: 0.0031, lng: 40.3702, radiusKm: 4.5, blurb: 'Southern camp of the Dadaab complex.' },
+  { id: 'kambioos', name: 'Kambioos Camp', lat: -0.0422, lng: 40.3812, radiusKm: 2.5, blurb: 'Camp south of Hagadera (OpenStreetMap: Kambioos Refugee Camp).' },
   { id: 'lagh-dera', name: 'Lagh Dera Corridor', lat: 0.062, lng: 40.285, radiusKm: 5, blurb: 'Seasonal riverbed (laga) that carries flash floods past the camps in the rains.' },
 ];
 write('zones.json', ZONES);
@@ -70,7 +74,7 @@ async function ingestUnosat() {
     populationSource: 'WorldPop 2020',
     status: 'Preliminary analysis, not validated in the field',
     pdfFile: pdfs[0] ? path.relative(ROOT, pdfs[0]).replace(/\\/g, '/') : null,
-    camp: { name: 'Dagahaley', lat: 0.1815, lng: 40.292 },
+    camp: { name: 'Dagahaley', lat: 0.1895, lng: 40.2858 },
     summary: '',
   };
   meta.summary = `Within an analysed area of about ${meta.analyzedAreaKm2} km², about ${meta.floodedAreaKm2} km² appear flooded. Using WorldPop data, ${meta.populationExposed.toLocaleString('en')} people are potentially exposed or living close to flooded areas.`;
@@ -107,7 +111,7 @@ async function ingestUnosat() {
     meta.floodBbox = bb.map(r6);
   } else {
     console.log('  no shapefile found: generating calibrated flood polygons from PDF coordinates');
-    // Dagahaley camp (0.1815N, 40.292E) + Lagh Dera drainage; ~8 km2 calibrated.
+    // Dagahaley camp (0.1895N, 40.2858E) + Lagh Dera drainage; ~8 km2 calibrated.
     const base = turf.point([40.292, 0.1815]);
     const polys = [];
     const rings = [[0, 1.2, 1.9], [90, 1.6, 1.4], [200, 1.1, 1.6], [300, 1.4, 1.2]];
@@ -261,6 +265,17 @@ async function fetchOsm() {
   const poiFeats = pois.filter((f) => f.geometry.type === 'Point').map((f) => ({ type: 'Feature', geometry: f.geometry, properties: { id: f.properties.osmId, name: f.properties.name, kind: buildingKind(f.properties), amenity: f.properties.amenity, place: f.properties.place } }));
   // also named buildings as points
   for (const b of bf) if (b.properties.name) poiFeats.push({ type: 'Feature', geometry: turf.centroid(b).geometry, properties: { id: b.properties.id, name: b.properties.name, kind: b.properties.kind } });
+  // health facilities mapped as ways/relations or with only a healthcare= tag are missed by the node query above
+  const health = await fetchLayer('health', (b) => `nwr["amenity"~"^(hospital|clinic|doctors|pharmacy)$"](${b});nwr["healthcare"](${b});`, { polygonIfClosed: true }, [2, 2]);
+  const have = new Set(poiFeats.map((f) => f.properties.id));
+  for (const f of health) {
+    const id = f.properties.osmId;
+    if (have.has(id)) continue;
+    const c = f.geometry.type === 'Point' ? f.geometry : turf.centroid(f).geometry;
+    const t = f.properties;
+    poiFeats.push({ type: 'Feature', geometry: c, properties: { id, name: t.name || t['name:en'] || `Health facility (${t.healthcare || t.amenity})`, kind: 'health', amenity: t.amenity } });
+  }
+  console.log(`  health facilities found in OSM: ${health.length}`);
   write('pois.geojson', turf.featureCollection(poiFeats));
 
   const water = await fetchLayer('waterways', (b) => `way["waterway"](${b});way["natural"="water"](${b});relation["natural"="water"](${b});way["natural"="wetland"](${b});`, { polygonIfClosed: true });

@@ -11,6 +11,10 @@ export function nearestZone(data: DadaabData, lng: number, lat: number): { zone:
 }
 
 export function floodStatus(data: DadaabData, lng: number, lat: number): Pick<PickedPlace, 'flood' | 'floodLevel'> {
+  // the satellite analysis only covers the Dagahaley area: elsewhere we simply have no data, which is not the same as "no flood risk"
+  const bb = data.meta.analysisBbox;
+  const pad = 0.005; // ~500 m, matches the "near" test below
+  if (bb && (lng < bb[0] - pad || lng > bb[2] + pad || lat < bb[1] - pad || lat > bb[3] + pad)) return { flood: 'Not covered by flood analysis', floodLevel: 'unknown' };
   const pt = turf.point([lng, lat]);
   const near = turf.buffer(pt, 0.5, { units: 'kilometers', steps: 8 })!;
   let nearHit = false;

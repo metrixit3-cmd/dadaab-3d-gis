@@ -61,7 +61,10 @@ async function fromDwg(file) {
   for (const p of polys) {
     const ring = p.v.map((q) => [q.x, q.y]); ring.push(ring[0]);
     const area = ringArea(ring);
-    const props = p.kind === 'parcel'
+    // a single 281 ha polygon encloses the whole planned area: it is an outline, not a plot (it would swallow clicks and tint everything)
+    const props = p.kind === 'parcel' && area > 1e6
+      ? { kind: 'block', name: 'Survey block outline', area_m2: Math.round(area), area_ha: +(area / 10000).toFixed(1), layer: p.layer, source: SOURCE }
+      : p.kind === 'parcel'
       ? { kind: 'parcel', name: p.plot ? 'Plot ' + p.plot : 'Parcel', plot_no: p.plot || '', area_m2: Math.round(area), area_ha: +(area / 10000).toFixed(3), layer: p.layer, source: SOURCE }
       : { kind: 'building', name: 'Surveyed building', area_m2: Math.round(area), layer: p.layer, source: SOURCE };
     features.push({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [ring.map(([x, y]) => toLL(x, y))] } });
@@ -90,6 +93,24 @@ async function fromDwg(file) {
     const x = grp.reduce((s, g) => s + g.x, 0) / grp.length, y = grp.reduce((s, g) => s + g.y, 0) / grp.length;
     features.push({ type: 'Feature', properties: { kind: 'landmark', name, source: SOURCE }, geometry: { type: 'Point', coordinates: toLL(x, y) } });
   }
+  // ---- landmark tidy-up: fix source typos, flag planned vs existing, drop road labels, make names unique
+  const FIXES = [[/DEF+E?RR?ED/g, 'DEFERRED'], [/DEFFERED/g, 'DEFERRED']];
+  const lms = features.filter((f) => f.properties.kind === 'landmark');
+  for (const f of lms) {
+    let n = f.properties.name.replace(/\s+/g, ' ').trim();
+    for (const [r, t] of FIXES) n = n.replace(r, t);
+    f.properties.name = n;
+  }
+  for (const f of lms) {
+    const n = f.properties.name;
+    if (/\broad$/i.test(n)) { f.properties.kind = 'drop'; continue; } // "Agtalehel Road" is a road label, not a landmark
+    if (/^PROPOSED$/i.test(n)) f.properties.name = 'PROPOSED (use not labelled on plan)';
+    f.properties.status = /^(PROPOSED|FUTURE|DEFERRED|DEFERED)\b/i.test(f.properties.name) ? 'proposed' : 'existing';
+  }
+  const seenName = {};
+  for (const f of lms.filter((f) => f.properties.kind === 'landmark')) (seenName[f.properties.name] ||= []).push(f);
+  for (const [n, arr] of Object.entries(seenName)) if (arr.length > 1) arr.forEach((f, i) => { f.properties.name = `${n} (${i + 1})`; });
+  for (let i = features.length - 1; i >= 0; i--) if (features[i].properties.kind === 'drop') features.splice(i, 1);
   console.log(`DWG: parcels=${polys.filter((p) => p.kind === 'parcel').length} (labelled ${labelled}), buildings=${polys.filter((p) => p.kind === 'building').length}, boundary layers=${Object.keys(byLayer).length}, landmarks=${features.filter((f) => f.properties.kind === 'landmark').length}`);
 }
 

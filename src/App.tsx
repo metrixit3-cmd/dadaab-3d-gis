@@ -144,7 +144,7 @@ export default function App() {
         <>
           {!street && (
             <>
-              <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center"><div className="pointer-events-auto"><SearchBar data={data} onSelect={onSearch} /></div></div>
+              <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center"><div className="pointer-events-auto"><SearchBar data={data} onSelect={onSearch} /></div></div>
               <div className="pointer-events-none absolute left-3 top-3 z-10">
                 <ControlHUD
                   hour={hour} setHour={setHour} rainy={rainy} setRainy={setRainy} meta={data.meta} treeCount={treeCount}

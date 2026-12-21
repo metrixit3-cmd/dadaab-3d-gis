@@ -69,19 +69,58 @@ const simp = (f, tol) => { try { return turf.simplify(f, { tolerance: tol, highQ
 }
 
 /* ---------------------------------------------------- small / polygon layers */
-const slimPoly = (name, outName, keep, tol) => {
+// the map is locked to these bounds (MapEngine maxBounds): anything outside can never be seen, so clip it away
+const MAX_BOUNDS = [39.9, -0.45, 40.75, 0.5];
+const clipToBounds = (g) => {
+  try {
+    const c = turf.bboxClip({ type: 'Feature', properties: {}, geometry: g }, MAX_BOUNDS).geometry;
+    const n = JSON.stringify(c.coordinates).split('],[').length;
+    return n < 2 || !c.coordinates.length ? null : c;
+  } catch { return g; }
+};
+const slimPoly = (name, outName, keep, tol, clip = false) => {
   const fc = rd(name, { features: [] });
-  const out = fc.features.filter((f) => f.geometry).map((f) => {
-    const g = tol ? simp({ type: 'Feature', properties: {}, geometry: f.geometry }, tol).geometry : f.geometry;
+  const out = [];
+  for (const f of fc.features) {
+    if (!f.geometry) continue;
+    let geom = f.geometry;
+    if (clip) { geom = clipToBounds(geom); if (!geom) continue; }
+    const g = tol ? simp({ type: 'Feature', properties: {}, geometry: geom }, tol).geometry : geom;
     const props = {}; for (const k of keep) if (f.properties?.[k] !== undefined) props[k] = f.properties[k];
-    return { type: 'Feature', properties: props, geometry: { type: g.type, coordinates: rnd(g.coordinates) } };
-  });
+    out.push({ type: 'Feature', properties: props, geometry: { type: g.type, coordinates: rnd(g.coordinates) } });
+  }
   wr(outName, { type: 'FeatureCollection', features: out });
 };
-slimPoly('waterways.geojson', 'waterways.geojson', ['natural', 'waterway', 'intermittent', 'name'], 0.00003);
+slimPoly('waterways.geojson', 'waterways.geojson', ['natural', 'waterway', 'intermittent', 'name'], 0.00003, true);
 slimPoly('vegetation.geojson', 'vegetation.geojson', ['natural', 'landuse'], 0.00005);
-slimPoly('pois.geojson', 'pois.geojson', ['id', 'name', 'kind', 'place', 'amenity'], 0);
-slimPoly('flood-corridor.geojson', 'flood-corridor.geojson', [], 0.00005);
+/* POIs: drop junk, fix spelling + kind, keep the original OSM spelling as a searchable alias */
+{
+  const JUNK = /^(qq|rayan enterprises ltd|j ?6|j ?7 ?& ?8)$/i;
+  const SPELL = [[/Dagahley/g, 'Dagahaley'], [/Despensary/g, 'Dispensary'], [/Orphange/g, 'Orphanage']];
+  const kindOf = (n, k, props) => {
+    if (props.place || /refugee camp$/i.test(n) || /^(dadaab|dagahaley|dagahley)$/i.test(n)) return 'place';
+    if (/school|madrasa|madrassa|college|university/i.test(n)) return 'school';
+    if (/dispensary|health|clinic|hospital/i.test(n)) return 'health';
+    if (/mosque|masjid|church/i.test(n)) return 'worship';
+    if (/police|compound|AP camp|post office|orphanage/i.test(n)) return 'admin';
+    return k;
+  };
+  const fc = rd('pois.geojson', { features: [] });
+  const out = [];
+  for (const f of fc.features) {
+    const raw = f.properties?.name;
+    if (!raw || f.geometry?.type !== 'Point' || JUNK.test(raw.trim())) continue;
+    let name = raw.trim();
+    for (const [r, t] of SPELL) name = name.replace(r, t);
+    const props = { id: f.properties.id, name, kind: kindOf(name, f.properties.kind, f.properties) };
+    if (name !== raw.trim()) props.alias = raw.trim();
+    out.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: rnd(f.geometry.coordinates) } });
+  }
+  // OSM tags the Dadaab airstrip (survey: "Airstrip") as "Hagadera Airport", 20 km from Hagadera
+  out.push({ type: 'Feature', properties: { id: 'airstrip', name: 'Dadaab Airstrip', kind: 'admin', alias: 'Hagadera Airport' }, geometry: { type: 'Point', coordinates: [40.3179, 0.0582] } });
+  wr('pois.geojson', { type: 'FeatureCollection', features: out });
+}
+slimPoly('flood-corridor.geojson', 'flood-corridor.geojson', [], 0.00005, true);
 slimPoly('flood-zones.geojson', 'flood-zones.geojson', ['areaHa'], 0.00005);
 
 /* ------------------------------------------------------------------- lights */
