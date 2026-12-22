@@ -21,6 +21,16 @@ export const BUILDING_CLASSES: { id: 'm' | 'l' | 'p'; label: string; hint: strin
   { id: 'p', label: 'Permanent (masonry / large compound)', hint: 'large footprint', color: '#ebe6d8' },
 ];
 export const CONTOUR_INTERVALS = [10, 20, 50, 100] as const;
+const PIN_COLORS: Record<string, string> = { health: '#e5484d', school: '#4c7ef3', worship: '#2faa76', market: '#e8912d', admin: '#8e6ad8', place: '#d9a441', other: '#7d8a92' };
+function pinImage(color: string): ImageData {
+  const c = document.createElement('canvas'); c.width = 40; c.height = 54;
+  const g = c.getContext('2d')!;
+  g.beginPath(); g.moveTo(20, 52); g.bezierCurveTo(12, 38, 3, 30, 3, 19); g.arc(20, 19, 17, Math.PI, 0); g.bezierCurveTo(37, 30, 28, 38, 20, 52); g.closePath();
+  g.fillStyle = color; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
+  g.beginPath(); g.arc(20, 19, 6.5, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  return g.getImageData(0, 0, 40, 54);
+}
+
 export type Basemap = 'esri' | 'streets';
 export const SURVEY_LAYERS = ['survey-fill', 'survey-outline', 'survey-bldg', 'survey-boundary-casing', 'survey-boundary', 'survey-airstrip-reserve', 'survey-plot-labels', 'survey-landmark-dots', 'survey-landmarks', 'survey-selected'];
 
@@ -165,7 +175,7 @@ export class MapEngine {
     const addSrc = (id: string, file: string, extra: object = {}) => m.addSource(id, { type: 'geojson', data: B + file, ...extra } as any);
     addSrc('contours', 'contours.geojson');
     addSrc('roads', 'roads.geojson', { maxzoom: 15 }); addSrc('waterways', 'waterways.geojson'); addSrc('airstrip', 'airstrip.geojson');
-    addSrc('flood-extent', 'flood-zones.geojson'); addSrc('flood-corr', 'flood-corridor.geojson'); addSrc('pois', 'pois.geojson');
+    addSrc('flood-extent', 'flood-zones.geojson'); addSrc('flood-corr', 'flood-corridor.geojson'); addSrc('pois', 'places.geojson');
     addSrc('survey', 'dadaab-survey.geojson', { maxzoom: 17, tolerance: 0.4 });
     m.addSource('zones', { type: 'geojson', data: { type: 'FeatureCollection', features: d.zones.map((z, i) => ({ type: 'Feature', properties: { name: z.name, id: z.id, prio: /town/i.test(z.name) ? 0 : /dera/i.test(z.name) ? 3 : 1 + i * 0.1 }, geometry: { type: 'Point', coordinates: [z.lng, z.lat] } })) } });
     m.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -224,7 +234,9 @@ export class MapEngine {
     m.addLayer({ id: 'route-arrows', type: 'symbol', source: 'route', filter: ls, minzoom: 11, layout: { 'symbol-placement': 'line', 'symbol-spacing': 70, 'text-field': '>', 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 14, 17, 26], 'text-keep-upright': false, 'text-allow-overlap': true, 'text-ignore-placement': true, 'text-rotation-alignment': 'map', 'text-pitch-alignment': 'map' }, paint: { 'text-color': '#ffc83d', 'text-halo-color': '#04222b', 'text-halo-width': 2 } });
 
     // labels
-    m.addLayer({ id: 'poi-labels', type: 'symbol', source: 'pois', minzoom: 14.5, layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 12, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': ['match', ['get', 'kind'], 'health', '#9ff5e8', 'school', '#bcd0ff', 'market', '#ffd78a', '#ffffff'], 'text-halo-color': 'rgba(8,12,10,.95)', 'text-halo-width': 1.8 } });
+    for (const [kind, color] of Object.entries(PIN_COLORS)) if (!m.hasImage('pin-' + kind)) m.addImage('pin-' + kind, pinImage(color), { pixelRatio: 2 });
+    // every pin is always drawn; its name appears as soon as there is room beside it
+    m.addLayer({ id: 'poi-labels', type: 'symbol', source: 'pois', minzoom: 12, layout: { 'icon-image': ['concat', 'pin-', ['match', ['get', 'kind'], Object.keys(PIN_COLORS), ['get', 'kind'], 'other']], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.65, 16, 1], 'icon-allow-overlap': true, 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 12, 'text-max-width': 11, 'text-variable-anchor': ['top', 'left', 'right'], 'text-radial-offset': 0.5, 'text-justify': 'auto', 'text-optional': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(8,12,10,.95)', 'text-halo-width': 1.8 } });
     m.addLayer({ id: 'zone-dots', type: 'circle', source: 'zones', paint: { 'circle-radius': 5, 'circle-color': '#ffd27a', 'circle-stroke-color': '#1b1405', 'circle-stroke-width': 2, 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 13, 1, 15, 0] } });
     m.addLayer({ id: 'zone-labels', type: 'symbol', source: 'zones', layout: { 'symbol-sort-key': ['get', 'prio'], 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 11, 13, 14, 18], 'text-letter-spacing': 0.06, 'text-variable-anchor': ['top', 'bottom', 'right', 'left'], 'text-radial-offset': 0.9, 'text-justify': 'auto', 'text-padding': 6, 'text-allow-overlap': false, 'text-optional': false }, paint: { 'text-color': '#fff1c9', 'text-halo-color': 'rgba(10,14,12,.95)', 'text-halo-width': 2, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 14, 1, 16.5, 0] } });
 

@@ -18,7 +18,7 @@ export async function loadData(onProgress?: (done: number, total: number) => voi
   const [zones, meta, roads, waterways, vegetation, flood, corridor, pois, survey, buildingMask] = await Promise.all([
     track(j('zones.json', [])), track(j('flood-meta.json', {} as any)), track(j('roads.geojson', empty)),
     track(j('waterways.geojson', empty)), track(j('vegetation.geojson', empty)), track(j('flood-zones.geojson', empty)),
-    track(j('flood-corridor.geojson', empty)), track(j('pois.geojson', empty)), track(j('dadaab-survey.geojson', empty)),
+    track(j('flood-corridor.geojson', empty)), track(j('places.geojson', empty)), track(j('dadaab-survey.geojson', empty)),
     track(j<BuildingMask | undefined>('buildings-mask.json', undefined)),
   ]);
   return { zones, meta, roads, waterways, vegetation, flood, corridor, pois, survey, buildingMask };
