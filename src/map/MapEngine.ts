@@ -20,7 +20,7 @@ export const BUILDING_CLASSES: { id: 'm' | 'l' | 'p'; label: string; hint: strin
   { id: 'l', label: 'Local build (mud, timber, iron sheet)', hint: 'typical house or shelter', color: '#b85a3a' },
   { id: 'p', label: 'Permanent (masonry / large compound)', hint: 'large footprint', color: '#ebe6d8' },
 ];
-export const CONTOUR_INTERVALS = [10, 20, 50, 100] as const;
+export const CONTOUR_INTERVALS = [5, 10, 20, 50, 100] as const;
 const PIN_COLORS: Record<string, string> = { health: '#e5484d', school: '#4c7ef3', worship: '#2faa76', market: '#e8912d', admin: '#8e6ad8', place: '#d9a441', other: '#7d8a92' };
 function pinImage(color: string, cross = false): ImageData {
   const c = document.createElement('canvas'); c.width = 40; c.height = 54;
@@ -190,14 +190,12 @@ export class MapEngine {
 
     // Dadaab airstrip (ICAO HKDA): runway + aerodrome outline traced from imagery in OpenStreetMap
     const aeroF = (t: string): any => ['==', ['get', 'aeroway'], t];
-    m.addLayer({ id: 'airstrip-area', type: 'fill', source: 'airstrip', filter: aeroF('aerodrome'), paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.06 } });
-    m.addLayer({ id: 'airstrip-area-line', type: 'line', source: 'airstrip', filter: aeroF('aerodrome'), paint: { 'line-color': '#ffd27a', 'line-width': 1.2, 'line-dasharray': [3, 2], 'line-opacity': 0.85 } });
     m.addLayer({ id: 'airstrip-runway', type: 'fill', source: 'airstrip', filter: aeroF('runway'), paint: { 'fill-color': '#2d3338', 'fill-opacity': 0.45 } });
     m.addLayer({ id: 'airstrip-runway-line', type: 'line', source: 'airstrip', filter: aeroF('runway'), paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 17, 2.2], 'line-opacity': 0.9 } });
 
     // elevation contours (from the same DEM as the 3D terrain); interval is switched with setContours()
-    m.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', minzoom: 9.5, filter: ['==', ['%', ['get', 'elev'], 10], 0], layout: { 'line-join': 'round' }, paint: { 'line-color': '#fff3c4', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.45, 14, 0.85], 'line-width': ['case', ['==', ['%', ['get', 'elev'], 50], 0], 1.8, 1] } });
-    m.addLayer({ id: 'contour-labels', type: 'symbol', source: 'contours', minzoom: 11, filter: ['==', ['%', ['get', 'elev'], 10], 0], layout: { 'symbol-placement': 'line', 'symbol-spacing': 220, 'text-field': ['concat', ['to-string', ['get', 'elev']], ' m'], 'text-font': ['Open Sans Semibold'], 'text-size': 10.5, 'text-max-angle': 70, 'text-padding': 3 }, paint: { 'text-color': '#fff7d6', 'text-halo-color': 'rgba(20,14,0,.85)', 'text-halo-width': 1.5 } });
+    m.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', minzoom: 9.5, filter: ['==', ['%', ['get', 'elev'], 5], 0], layout: { 'line-join': 'round' }, paint: { 'line-color': '#4a2000', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.6, 14, 0.95], 'line-width': ['case', ['==', ['%', ['get', 'elev'], 25], 0], 2.4, 1.2] } });
+    m.addLayer({ id: 'contour-labels', type: 'symbol', source: 'contours', minzoom: 11, filter: ['==', ['%', ['get', 'elev'], 5], 0], layout: { 'symbol-placement': 'line', 'symbol-spacing': 220, 'text-field': ['concat', ['to-string', ['get', 'elev']], ' m'], 'text-font': ['Open Sans Semibold'], 'text-size': 10.5, 'text-max-angle': 70, 'text-padding': 3 }, paint: { 'text-color': '#3a1800', 'text-halo-color': 'rgba(255,244,214,.95)', 'text-halo-width': 1.5 } });
 
     // water bodies & waterways
     m.addLayer({ id: 'water-poly', type: 'fill', source: 'waterways', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#2f7fa5', 'fill-opacity': 0.55 } });
@@ -303,7 +301,7 @@ export class MapEngine {
     const bnd: any = ['all', ['==', ['get', 'kind'], 'boundary'], ['!=', ['get', 'layer'], 'Airstrip']];
     m.addLayer({ id: 'survey-boundary-casing', type: 'line', source: 'survey', filter: bnd, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1a0f05', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.2, 16, 5], 'line-opacity': 0.7 } });
     m.addLayer({ id: 'survey-boundary', type: 'line', source: 'survey', filter: bnd, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'layer'], 'KU_BOUND', '#ffb04d', '#ff4d6d'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 16, 2.6] } });
-    // the plan's airstrip linework sits ~300 m north of the runway seen on imagery, so it is drawn as a muted dashed reserve line only
+    // the plan's airstrip reserve, straightened by scripts/convert-survey.mjs
     m.addLayer({ id: 'survey-airstrip-reserve', type: 'line', source: 'survey', minzoom: 12, filter: ['==', ['get', 'layer'], 'Airstrip'], paint: { 'line-color': '#ffd27a', 'line-width': 2, 'line-dasharray': [4, 3], 'line-opacity': 1 } });
     m.addLayer({ id: 'survey-plot-labels', type: 'symbol', source: 'survey', minzoom: 16.6, filter: ['all', ['==', ['get', 'kind'], 'parcel'], ['!=', ['get', 'plot_no'], ''], ['<', ['get', 'area_m2'], 40000]], layout: { 'text-field': ['get', 'plot_no'], 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16.6, 10, 19, 14], 'text-padding': 2 }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(20,12,0,.9)', 'text-halo-width': 1.5 } });
     m.addLayer({ id: 'survey-landmark-dots', type: 'circle', source: 'survey', minzoom: 14.5, filter: ['==', ['get', 'kind'], 'landmark'], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.5, 3, 17, 6], 'circle-color': ['match', ['get', 'status'], 'proposed', '#ffb04d', '#00e5ff'], 'circle-stroke-color': '#04222b', 'circle-stroke-width': 1.5 } });
@@ -319,7 +317,7 @@ export class MapEngine {
     return null;
   }
 
-  /** Show/hide elevation contours; `interval` is in metres (a multiple of 10). */
+  /** Show/hide elevation contours; `interval` is in metres (a multiple of 5). */
   setContours(on: boolean, interval: number) {
     const m = this.map, f: any = ['==', ['%', ['get', 'elev'], interval], 0];
     for (const id of ['contour-lines', 'contour-labels']) if (m.getLayer(id)) { m.setFilter(id, f); m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }

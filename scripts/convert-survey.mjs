@@ -77,6 +77,20 @@ async function fromDwg(file) {
   const byLayer = {};
   for (const l of lines) (byLayer[l.layer] ||= []).push([toLL(l.a.x, l.a.y), toLL(l.b.x, l.b.y)]);
   const pretty = { Boundary: 'Survey boundary', KU_BOUND: 'Planned area boundary', Airstrip: 'Airstrip reserve (per survey plan)', RD: 'Road reserve', RD0: 'Road reserve', cemetery: 'Cemetery', cemetery0: 'Cemetery', cemetery1: 'Cemetery', fc: 'Fenced compound' };
+  // the drawing's airstrip outline has turning bays and kinks: draw it as a straight strip that keeps the direction and
+  // width of its two long sides and its full length
+  const strip = lines.filter((l) => l.layer === 'Airstrip');
+  if (strip.length > 2) {
+    const len = (l) => Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y);
+    const [s1, s2] = [...strip].sort((a, b) => len(b) - len(a));
+    const o = s1.a, ux = (s1.b.x - o.x) / len(s1), uy = (s1.b.y - o.y) / len(s1);
+    const along = (p) => (p.x - o.x) * ux + (p.y - o.y) * uy, across = (p) => (p.y - o.y) * ux - (p.x - o.x) * uy;
+    const t = strip.flatMap((l) => [along(l.a), along(l.b)]), side = (across(s2.a) + across(s2.b)) / 2;
+    const at = (a, c) => toLL(o.x + ux * a - uy * c, o.y + uy * a + ux * c);
+    const [t0, t1] = [Math.min(...t), Math.max(...t)];
+    byLayer.Airstrip = [[at(t0, 0), at(t1, 0)], [at(t1, 0), at(t1, side)], [at(t1, side), at(t0, side)], [at(t0, side), at(t0, 0)]];
+    console.log('airstrip strip', Math.round(t1 - t0), 'x', Math.round(Math.abs(side)), 'm');
+  }
   for (const [layer, coordinates] of Object.entries(byLayer))
     features.push({ type: 'Feature', properties: { kind: 'boundary', name: pretty[layer] || layer, layer, length_m: 0, source: SOURCE }, geometry: { type: 'MultiLineString', coordinates } });
 

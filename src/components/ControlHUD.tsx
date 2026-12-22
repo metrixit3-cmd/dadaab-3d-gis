@@ -106,11 +106,11 @@ export default function ControlHUD(p: Props) {
             </div>
             {p.contours && (
               <>
-                <div className="grid grid-cols-4 gap-1 rounded-xl bg-black/25 p-1 text-[11px]">
+                <div className="grid grid-cols-5 gap-1 rounded-xl bg-black/25 p-1 text-[11px]">
                   {CONTOUR_INTERVALS.map((n) => <button key={n} className={`btn justify-center px-1 ${p.contourStep === n ? 'btn-primary' : ''}`} onClick={() => p.setContourStep(n)}>{n} m</button>)}
                 </div>
                 <p className="mt-1 text-[10.5px] leading-snug text-white/45">
-                  {p.contourStep === 100 ? 'The whole area lies at about 110–165 m above sea level, so no 100 m line crosses it. Use 10 m to see the relief.' : 'Heights in metres above sea level. Bold lines every 50 m. Click the map for a point height.'}
+                  {p.contourStep === 100 ? 'The whole area lies at about 110–165 m above sea level, so no 100 m line crosses it. Use 5 m to see the relief.' : 'Metres above sea level, from satellite elevation data: expect about ±5 m. Bold lines every 25 m. Click the map for a point height.'}
                 </p>
               </>
             )}

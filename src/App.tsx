@@ -33,7 +33,7 @@ export default function App() {
   const [healthCached, setHealthCached] = useState(false);
   const [healthOn, setHealthOn] = useState(true);
   const [contours, setContours] = useState(true);
-  const [contourStep, setContourStep] = useState(10);
+  const [contourStep, setContourStep] = useState(5);
   useEffect(() => { engine.current?.loaded.then(() => engine.current?.setContours(contours, contourStep)); }, [contours, contourStep]);
   const [treeCount, setTreeCount] = useState(0);
   const [picked, setPicked] = useState<PickedPlace | null>(null);

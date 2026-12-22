@@ -25,7 +25,7 @@ function facility(data: DadaabData, name: string, lng: number, lat: number): Fac
 // Hospitals marked on the Dadaab town planning survey (DWG), shifted to WGS84 by scripts/convert-survey.mjs
 function planHospitals(data: DadaabData): Facility[] {
   const names: Record<string, [string, string]> = {
-    'EXISTING DADAAB HOSPITAL': ['Dadaab Hospital', 'sub county government district'],
+    'EXISTING DADAAB HOSPITAL': ['Old Dadaab Hospital', 'existing sub county government district'],
     'EXISTING LEVEL IV HOSPITAL': ['Dadaab Level IV Hospital (town plan site)', 'level 4 iv vi 5 government'],
   };
   return data.survey.features.flatMap((f) => {

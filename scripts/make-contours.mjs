@@ -1,4 +1,4 @@
-// Builds public/data/contours.geojson (10 m contour lines) from the AWS Terrarium DEM (the same terrain the map drapes imagery over).
+// Builds public/data/contours.geojson (5 m contour lines) from the AWS Terrarium DEM (the same terrain the map drapes imagery over).
 // Terrarium height = R*256 + G + B/256 - 32768 (metres above sea level). Run: node scripts/make-contours.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import * as turf from '@turf/turf';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(ROOT, 'data-raw', 'dem'); fs.mkdirSync(CACHE, { recursive: true });
-const Z = 12, BBOX = [40.18, -0.15, 40.42, 0.22]; // W,S,E,N (same as prepare-dadaab-data)
+const Z = 13, BBOX = [40.18, -0.15, 40.42, 0.22]; // W,S,E,N (same as prepare-dadaab-data)
 const T = 256, n = 2 ** Z;
 const tx = (lon) => Math.floor(((lon + 180) / 360) * n);
 const ty = (lat) => Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * n);
@@ -25,12 +25,12 @@ for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
   for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const k = (j * T + i) * 4; grid[((y - y0) * T + j) * W + (x - x0) * T + i] = p.data[k] * 256 + p.data[k + 1] + p.data[k + 2] / 256 - 32768; }
 }
 console.log('grid', W, 'x', H);
-// the DEM is quantised to ~1 m steps and slightly noisy on flat ground: smooth it so 10 m lines read as clean curves
+// the DEM is quantised to ~1 m steps and slightly noisy on flat ground: smooth it so 5 m lines read as clean curves
 let a = grid, b = new Float32Array(W * H);
 for (let pass = 0; pass < 3; pass++) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     let s = 0, c = 0;
-    for (let dy = -2; dy <= 2; dy++) { const yy = y + dy; if (yy < 0 || yy >= H) continue; for (let dx = -2; dx <= 2; dx++) { const xx = x + dx; if (xx < 0 || xx >= W) continue; s += a[yy * W + xx]; c++; } }
+    for (let dy = -4; dy <= 4; dy++) { const yy = y + dy; if (yy < 0 || yy >= H) continue; for (let dx = -4; dx <= 4; dx++) { const xx = x + dx; if (xx < 0 || xx >= W) continue; s += a[yy * W + xx]; c++; } }
     b[y * W + x] = s / c;
   }
   [a, b] = [b, a];
@@ -38,7 +38,7 @@ for (let pass = 0; pass < 3; pass++) {
 let lo = 1e9, hi = -1e9; for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; }
 console.log('smoothed range', lo.toFixed(1), hi.toFixed(1));
 const toLL = (px, py) => { const X = (x0 * T + px) / (n * T), Y = (y0 * T + py) / (n * T); return [+(X * 360 - 180).toFixed(5), +(((Math.atan(Math.sinh(Math.PI * (1 - 2 * Y))) * 180) / Math.PI)).toFixed(5)]; };
-const thresholds = []; for (let h = Math.ceil(lo / 10) * 10; h <= hi; h += 10) thresholds.push(h);
+const thresholds = []; for (let h = Math.ceil(lo / 5) * 5; h <= hi; h += 5) thresholds.push(h);
 const feats = [];
 const onBorder = (p) => p[0] <= 0.5 || p[0] >= W - 0.5 || p[1] <= 0.5 || p[1] >= H - 0.5;
 for (const m of contours().size([W, H]).thresholds(thresholds)(a)) {

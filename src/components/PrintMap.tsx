@@ -56,7 +56,7 @@ export default function PrintMap({ cap, rainy, survey, contourStep, routeLabel, 
   ];
   if (survey) legend.push(['#ff4d6d', 'Survey boundary'], ['#ff8a5b', 'Survey buildings'], ['#00e5ff', 'Landmarks']);
   if (routeLabel) legend.push(['#38e1ff', 'Route']);
-  if (contourStep) legend.push(['#fff3c4', `Contours every ${contourStep} m (m above sea level)`]);
+  if (contourStep) legend.push(['#4a2000', `Contours every ${contourStep} m (m above sea level)`]);
   if (rainy) legend.push(['#4aa8ff', 'Flood extent (rainy season)']);
   legend.push(['#6f8a35', 'Acacia trees']);
 
