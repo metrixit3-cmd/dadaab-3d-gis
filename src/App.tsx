@@ -4,6 +4,7 @@ import { loadData } from './lib/data';
 import type { DadaabData, PickedPlace, RouteResult, SearchHit } from './lib/types';
 import { describePlace } from './lib/geo';
 import { routeOSRM } from './lib/routing';
+import { DEFAULT_WATER, coverageCsv, loadBoreholes, nearestBorehole, season, type Borehole, type WaterState } from './lib/water';
 import { nearbyPhotos, type GroundPhoto } from './lib/photos';
 import { MapEngine, type MapCapture, type Basemap } from './map/MapEngine';
 import ControlHUD from './components/ControlHUD';
@@ -36,6 +37,14 @@ export default function App() {
   useEffect(() => { engine.current?.loaded.then(() => engine.current?.setContours(contours)); }, [contours]);
   const [visuals, setVisuals] = useState({ relief: true, runway: true, houses: true });
   const toggleVisual = (k: keyof typeof visuals) => { const on = !visuals[k]; setVisuals((v) => ({ ...v, [k]: on })); engine.current?.setVisual(k, on); };
+  const [water, setWaterState] = useState<WaterState>(DEFAULT_WATER);
+  const [boreholes, setBoreholes] = useState<Borehole[]>([]);
+  const boreholesRef = useRef<Borehole[]>([]);
+  const [exporting, setExporting] = useState(false);
+  useEffect(() => { loadBoreholes().then((l) => { boreholesRef.current = l; setBoreholes(l); }).catch((e) => setErr(String(e))); }, []);
+  // timeline and Dry / Rainy buttons stay in step
+  const changeWater = (n: Partial<WaterState>) => { setWaterState((w) => ({ ...w, ...n })); if (n.window) setRainy(season(n.window).wet); };
+  const changeRainy = (r: boolean) => { setRainy(r); setWaterState((w) => (season(w.window).wet === r ? w : { ...w, window: r ? 'am' : 'jfm' })); };
   const [treeCount, setTreeCount] = useState(0);
   const [picked, setPicked] = useState<PickedPlace | null>(null);
   const [streetPick, setStreetPick] = useState(false);
@@ -96,7 +105,7 @@ export default function App() {
       onPick: (lng, lat, f) => {
         if (streetPickRef.current) { startStreet(lng, lat); return; }
         const d = dataRef.current!;
-        setPicked({ ...describePlace(d, lng, lat, f?.name, f?.kind), elevation: e.elevationAt(lng, lat), slope: e.slopeAt(lng, lat) });
+        setPicked({ ...describePlace(d, lng, lat, f?.name, f?.kind), elevation: e.elevationAt(lng, lat), slope: e.slopeAt(lng, lat), borehole: nearestBorehole(boreholesRef.current, lng, lat) });
         e.setPin({ lng, lat });
       },
       onStreetMove: (lng, lat) => {
@@ -119,6 +128,23 @@ export default function App() {
   useEffect(() => { engine.current?.loaded.then(() => engine.current?.setTime(hour)); }, [hour]);
   useEffect(() => { engine.current?.loaded.then(() => engine.current?.setRainy(rainy)); }, [rainy]);
   useEffect(() => { engine.current?.setDrive(drive); }, [drive]);
+  useEffect(() => { engine.current?.loaded.then(() => engine.current?.setWater(water, boreholes)); }, [water, boreholes, mapReady]);
+
+  const exportCsv = async () => {
+    const d = dataRef.current; if (!d || exporting) return;
+    setExporting(true);
+    try {
+      const r = await fetch(`${import.meta.env.BASE_URL}data/dadaab-survey.geojson`);
+      if (!r.ok) throw new Error(`survey file ${r.status}`);
+      const csv = coverageCsv(await r.json(), d.zones, boreholesRef.current, rainy, water.window);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `dadaab-borehole-coverage-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e: any) { setErr(`Could not build the CSV: ${e?.message ?? e}`); }
+    finally { setExporting(false); }
+  };
 
   const endpoints = useMemo(() => (data ? buildEndpoints(data, picked ? { lng: picked.lng, lat: picked.lat, name: picked.name } : null) : []), [data, picked]);
 
@@ -134,7 +160,7 @@ export default function App() {
     if (h.kind === 'health') setHealthOn(true);
     const e = engine.current, d = dataRef.current; if (!e || !d) return;
     e.flyTo(h.lng, h.lat, { zoom: h.zoom ?? (h.kind === 'zone' ? 14.6 : 17) });
-    setPicked({ ...describePlace(d, h.lng, h.lat, h.label, h.sub), elevation: engine.current?.elevationAt(h.lng, h.lat), slope: engine.current?.slopeAt(h.lng, h.lat) });
+    setPicked({ ...describePlace(d, h.lng, h.lat, h.label, h.sub), elevation: engine.current?.elevationAt(h.lng, h.lat), slope: engine.current?.slopeAt(h.lng, h.lat), borehole: nearestBorehole(boreholesRef.current, h.lng, h.lat) });
     e.setPin({ lng: h.lng, lat: h.lat });
   };
 
@@ -172,7 +198,7 @@ export default function App() {
               <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center"><div className="pointer-events-auto"><SearchBar data={data} health={health} onSelect={onSearch} /></div></div>
               <div className="pointer-events-none absolute left-3 top-3 z-10">
                 <ControlHUD
-                  hour={hour} setHour={setHour} rainy={rainy} setRainy={setRainy} meta={data.meta} treeCount={treeCount}
+                  hour={hour} setHour={setHour} rainy={rainy} setRainy={changeRainy} meta={data.meta} treeCount={treeCount}
                   survey={survey} setSurvey={(b) => { setSurveyOn(b); engine.current?.setSurveyVisible(b); }} onZoomSurvey={() => { setSurveyOn(true); engine.current?.zoomToSurvey(); }}
                   streetPick={streetPick} setStreetPick={setStreetPick}
                   touring={touring} tourLabel={tourLabel}
@@ -181,6 +207,7 @@ export default function App() {
                   onPrint={doPrint} printing={capturing}
                   visuals={visuals} onVisual={toggleVisual}
                   contours={contours} setContours={setContours}
+                  water={water} onWater={changeWater} boreholes={boreholes} onExportCsv={exportCsv} exporting={exporting}
                   health={health} healthCached={healthCached} healthOn={healthOn} setHealthOn={setHealthOn} onFacility={onFacility}
                   basemap={basemap} onBasemap={async (b) => { const e = await engine.current?.setBasemap(b); if (!e) setBasemap(b); return e ?? null; }}
                 />

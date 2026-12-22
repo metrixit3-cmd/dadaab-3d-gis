@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Sun, Moon, Sunrise, Sunset, CloudRain, Footprints, Clapperboard, Route as RouteIcon, Home, Trees, Waves, Satellite, Map as MapIcon, Crosshair, Printer, MapPin } from 'lucide-react';
+import WaterPanel from './WaterPanel';
+import type { Borehole, WaterState } from '../lib/water';
 import type { Facility } from '../lib/health';
 import type { FloodMeta } from '../lib/types';
 import { BUILDING_CLASSES, type Basemap, type VisualKey } from '../map/MapEngine';
@@ -27,6 +29,7 @@ interface Props {
   health: Facility[]; healthCached: boolean; healthOn: boolean; setHealthOn: (b: boolean) => void; onFacility: (f: Facility) => void;
   contours: boolean; setContours: (b: boolean) => void;
   visuals: Record<VisualKey, boolean>; onVisual: (k: VisualKey) => void;
+  water: WaterState; onWater: (n: Partial<WaterState>) => void; boreholes: Borehole[]; onExportCsv: () => void; exporting: boolean;
   basemap: Basemap; onBasemap: (b: Basemap) => Promise<string | null>;
 }
 
@@ -70,6 +73,8 @@ export default function ControlHUD(p: Props) {
               <p className="mt-1.5 text-[11px] text-white/45">{p.meta.sensor}. {p.meta.status}.</p>
             </section>
           )}
+
+          <WaterPanel state={p.water} onChange={p.onWater} boreholes={p.boreholes} onExport={p.onExportCsv} exporting={p.exporting} />
 
           <section className="mb-4">
             <div className="mb-1.5 text-[11px] uppercase tracking-wider text-white/45">Base map</div>

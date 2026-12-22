@@ -22,6 +22,7 @@ export default function InfoCard({ place, onClose, onDirections, onStreet, onFro
         {place.elevation != null && <p className="text-[10.5px] leading-snug text-white/45">Satellite elevation: expect about ±5 m. Slope is approximate.</p>}
         <div className="flex justify-between gap-3"><dt className="text-white/50">Coordinates</dt><dd className="font-mono">{place.lat.toFixed(5)}°N, {place.lng.toFixed(5)}°E</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-white/50">Zone</dt><dd className="text-right">{place.zone}</dd></div>
+        {place.borehole && <div className="flex justify-between gap-3"><dt className="shrink-0 text-white/50">Nearest borehole</dt><dd className="text-right">{place.borehole.meters < 1000 ? `${place.borehole.meters} m` : `${(place.borehole.meters / 1000).toFixed(1)} km`} straight line, {place.borehole.status === 'functional' ? 'working' : 'state unverified'}</dd></div>}
         <div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-1 text-white/50"><Waves size={12} /> Flood risk</dt>
           <dd className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${LV[place.floodLevel]}`}>{place.flood}</dd></div>
         {place.floodLevel === 'unknown' && <p className="text-[10.5px] leading-snug text-white/45">The satellite flood analysis only covers the Dagahaley area, so there is no flood data for this spot (it is not necessarily safe).</p>}

@@ -4,6 +4,8 @@ import type { DadaabData, RouteResult, PickedPlace } from '../lib/types';
 import { generateTrees, ThreeTreesLayer } from './ThreeTreesLayer';
 import { CameraTour } from './CameraTour';
 import { ArchetypeLayer } from './ArchetypeLayer';
+import { addWater, applyWater, boreholePopupHtml } from './waterLayers';
+import { DEFAULT_WATER, type Borehole, type WaterState } from '../lib/water';
 import { addContours, addRelief, addStraightRunway, lightVisuals, setContourLayers, setReliefVisible, setRunwayOverlay } from './visualLayers';
 
 maplibregl.setWorkerUrl(new URL(import.meta.env.BASE_URL + 'maplibre-gl-worker.mjs', window.location.href).href);
@@ -70,6 +72,9 @@ export class MapEngine {
   private drone?: maplibregl.Marker;
   private flyRaf = 0;
   private wet = 0;
+  private water: WaterState = DEFAULT_WATER;
+  private wells: Borehole[] = [];
+  private well: string | null = null;
   private wetAnim = 0;
   private night = 0;
   private hour = 12;
@@ -167,6 +172,14 @@ export class MapEngine {
 
     this.map.on('click', (e) => {
       if (this.street.on) return;
+      const hitWell = this.map.getLayer('borehole-points') ? this.map.queryRenderedFeatures(e.point, { layers: ['borehole-points'] })[0] : undefined;
+      const well = this.wells.find((b) => b.id === hitWell?.properties?.id);
+      if (this.well !== (well?.id ?? null)) { this.well = well?.id ?? null; applyWater(this.map, this.wells, this.water, this.well); }
+      if (well) {
+        this.popup?.remove();
+        this.popup = new maplibregl.Popup({ closeButton: true, maxWidth: '300px', className: 'dd-popup', offset: 10 }).setLngLat([well.lng, well.lat]).setHTML(boreholePopupHtml(well)).addTo(this.map);
+        this.ev.onPick(well.lng, well.lat, { name: well.name, kind: 'borehole' }); this.highlightBuilding(null); return;
+      }
       const sv = this.surveyOn ? this.map.queryRenderedFeatures(e.point, { layers: ['survey-landmark-dots', 'survey-bldg', 'survey-boundary', 'survey-fill'].filter((l) => this.map.getLayer(l)) })[0] : undefined;
       const hits = this.map.queryRenderedFeatures(e.point, { layers: ['health-pins', 'poi-labels', 'buildings-3d'].filter((l) => this.map.getLayer(l)) });
       const f = hits[0];
@@ -179,7 +192,7 @@ export class MapEngine {
     });
     this.map.on('mousemove', (e) => {
       if (this.street.on) return;
-      const hit = this.map.queryRenderedFeatures(e.point, { layers: ['health-pins', 'poi-labels', 'buildings-3d', 'survey-fill', 'survey-landmark-dots'].filter((l) => this.map.getLayer(l)) }).length > 0;
+      const hit = this.map.queryRenderedFeatures(e.point, { layers: ['borehole-points', 'health-pins', 'poi-labels', 'buildings-3d', 'survey-fill', 'survey-landmark-dots'].filter((l) => this.map.getLayer(l)) }).length > 0;
       this.map.getCanvas().style.cursor = hit ? 'pointer' : '';
     });
     this.setupStreetInput();
@@ -262,6 +275,8 @@ export class MapEngine {
 
     this.addSurveyOverlay();
     addContours(m);
+    addWater(m);
+    applyWater(m, this.wells, this.water, this.well);
     addStraightRunway(m, B + 'airstrip.geojson').catch((e) => console.warn('runway overlay', e));
 
     // procedural 3D trees (instanced, three.js)
@@ -460,6 +475,12 @@ export class MapEngine {
     m.setPaintProperty('roads-line', 'line-opacity', lerp(0.8, 1, night));
     this.trees?.setSun(az, alt, night);
     this.lightLayers();
+  }
+
+  /* ----------------------------------------------------------------- water */
+  setWater(state: WaterState, wells: Borehole[]) {
+    this.water = state; this.wells = wells;
+    applyWater(this.map, wells, state, this.well);
   }
 
   /* ----------------------------------------------------------------- season */
