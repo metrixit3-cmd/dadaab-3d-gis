@@ -46,6 +46,17 @@ for (const el of await overpass()) {
   if (features.some((f) => norm(f.properties.name) === norm(name) && near(f.geometry.coordinates, [lon, lat]))) continue;
   features.push({ type: 'Feature', properties: { name, kind: kindOf(t), osmId: `${el.type[0]}${el.id}` }, geometry: { type: 'Point', coordinates: [+lon.toFixed(6), +lat.toFixed(6)] } });
 }
+// Overture Maps places (release 2026-12-16, CDLA-Permissive-2.0), hand-picked: entries stacked on a default town point,
+// duplicates, social-media groups and low-confidence rows were left out
+for (const [name, kind, lon, lat] of [
+  ['UNHCR Dadaab Sub Office', 'admin', 40.310909, 0.048269],
+  ['Dadaab Mobile Court', 'admin', 40.309514, 0.057555],
+  ['Administration Police Post Dadaab', 'admin', 40.307727, 0.056691],
+  ['Hagadera Police Station', 'admin', 40.367305, 0.008342],
+  ['Bushra Primary and Secondary Schools', 'school', 40.312529, 0.061905],
+  ['Hanshi Palace Lodge', 'other', 40.308977, 0.051193],
+]) features.push({ type: 'Feature', properties: { name, kind, source: 'Overture Maps' }, geometry: { type: 'Point', coordinates: [lon, lat] } });
+
 // keep the map clean: camps/town have zone labels; block codes (DAG-D8, J 6) are not place names; OSM's "Hagadera Airport"
 // points sit in Dadaab town, 9 km from Hagadera, where the airstrip is already listed
 const skip = /refugee camp$|^dadaab$|^dagahaley$|^DAG-|^J \d|^Hagadera Airport$/i;
