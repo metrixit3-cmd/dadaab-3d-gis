@@ -22,12 +22,14 @@ export const BUILDING_CLASSES: { id: 'm' | 'l' | 'p'; label: string; hint: strin
 ];
 export const CONTOUR_INTERVALS = [10, 20, 50, 100] as const;
 const PIN_COLORS: Record<string, string> = { health: '#e5484d', school: '#4c7ef3', worship: '#2faa76', market: '#e8912d', admin: '#8e6ad8', place: '#d9a441', other: '#7d8a92' };
-function pinImage(color: string): ImageData {
+function pinImage(color: string, cross = false): ImageData {
   const c = document.createElement('canvas'); c.width = 40; c.height = 54;
   const g = c.getContext('2d')!;
   g.beginPath(); g.moveTo(20, 52); g.bezierCurveTo(12, 38, 3, 30, 3, 19); g.arc(20, 19, 17, Math.PI, 0); g.bezierCurveTo(37, 30, 28, 38, 20, 52); g.closePath();
   g.fillStyle = color; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
-  g.beginPath(); g.arc(20, 19, 6.5, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  g.fillStyle = '#fff';
+  if (cross) { g.fillRect(16.5, 9, 7, 20); g.fillRect(10, 15.5, 20, 7); }
+  else { g.beginPath(); g.arc(20, 19, 6.5, 0, Math.PI * 2); g.fill(); }
   return g.getImageData(0, 0, 40, 54);
 }
 
@@ -148,7 +150,7 @@ export class MapEngine {
     this.map.on('click', (e) => {
       if (this.street.on) return;
       const sv = this.surveyOn ? this.map.queryRenderedFeatures(e.point, { layers: ['survey-landmark-dots', 'survey-bldg', 'survey-boundary', 'survey-fill'].filter((l) => this.map.getLayer(l)) })[0] : undefined;
-      const hits = this.map.queryRenderedFeatures(e.point, { layers: ['poi-labels', 'buildings-3d'].filter((l) => this.map.getLayer(l)) });
+      const hits = this.map.queryRenderedFeatures(e.point, { layers: ['health-pins', 'poi-labels', 'buildings-3d'].filter((l) => this.map.getLayer(l)) });
       const f = hits[0];
       if (sv) { this.showSurveyPopup(sv, e.lngLat); this.ev.onPick(e.lngLat.lng, e.lngLat.lat, { name: String(sv.properties?.name ?? 'Survey feature'), kind: 'survey' }); this.highlightBuilding(null); return; }
       this.popup?.remove();
@@ -159,7 +161,7 @@ export class MapEngine {
     });
     this.map.on('mousemove', (e) => {
       if (this.street.on) return;
-      const hit = this.map.queryRenderedFeatures(e.point, { layers: ['poi-labels', 'buildings-3d', 'survey-fill', 'survey-landmark-dots'].filter((l) => this.map.getLayer(l)) }).length > 0;
+      const hit = this.map.queryRenderedFeatures(e.point, { layers: ['health-pins', 'poi-labels', 'buildings-3d', 'survey-fill', 'survey-landmark-dots'].filter((l) => this.map.getLayer(l)) }).length > 0;
       this.map.getCanvas().style.cursor = hit ? 'pointer' : '';
     });
     this.setupStreetInput();
@@ -236,7 +238,11 @@ export class MapEngine {
     // labels
     for (const [kind, color] of Object.entries(PIN_COLORS)) if (!m.hasImage('pin-' + kind)) m.addImage('pin-' + kind, pinImage(color), { pixelRatio: 2 });
     // every pin is always drawn; its name appears as soon as there is room beside it
-    m.addLayer({ id: 'poi-labels', type: 'symbol', source: 'pois', minzoom: 12, layout: { 'icon-image': ['concat', 'pin-', ['match', ['get', 'kind'], Object.keys(PIN_COLORS), ['get', 'kind'], 'other']], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.65, 16, 1], 'icon-allow-overlap': true, 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 12, 'text-max-width': 11, 'text-variable-anchor': ['top', 'left', 'right'], 'text-radial-offset': 0.5, 'text-justify': 'auto', 'text-optional': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(8,12,10,.95)', 'text-halo-width': 1.8 } });
+    m.addLayer({ id: 'poi-labels', type: 'symbol', source: 'pois', minzoom: 12, filter: ['!=', ['get', 'kind'], 'health'], layout: { 'icon-image': ['concat', 'pin-', ['match', ['get', 'kind'], Object.keys(PIN_COLORS), ['get', 'kind'], 'other']], 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.65, 16, 1], 'icon-allow-overlap': true, 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 12, 'text-max-width': 11, 'text-variable-anchor': ['top', 'left', 'right'], 'text-radial-offset': 0.5, 'text-justify': 'auto', 'text-optional': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(8,12,10,.95)', 'text-halo-width': 1.8 } });
+    // hospitals and clinics: own layer so the sidebar can switch it, filled by setHealth()
+    if (!m.hasImage('pin-hospital')) m.addImage('pin-hospital', pinImage('#d7262b', true), { pixelRatio: 2 });
+    m.addSource('health', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addLayer({ id: 'health-pins', type: 'symbol', source: 'health', layout: { 'icon-image': 'pin-hospital', 'icon-anchor': 'bottom', 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.7, 16, 1.15], 'icon-allow-overlap': true, 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 12, 'text-max-width': 11, 'text-variable-anchor': ['top', 'left', 'right'], 'text-radial-offset': 0.5, 'text-justify': 'auto', 'text-optional': true }, paint: { 'text-color': '#ffd5d5', 'text-halo-color': 'rgba(40,4,4,.95)', 'text-halo-width': 1.8 } });
     m.addLayer({ id: 'zone-dots', type: 'circle', source: 'zones', paint: { 'circle-radius': 5, 'circle-color': '#ffd27a', 'circle-stroke-color': '#1b1405', 'circle-stroke-width': 2, 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 13, 1, 15, 0] } });
     m.addLayer({ id: 'zone-labels', type: 'symbol', source: 'zones', layout: { 'symbol-sort-key': ['get', 'prio'], 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 11, 13, 14, 18], 'text-letter-spacing': 0.06, 'text-variable-anchor': ['top', 'bottom', 'right', 'left'], 'text-radial-offset': 0.9, 'text-justify': 'auto', 'text-padding': 6, 'text-allow-overlap': false, 'text-optional': false }, paint: { 'text-color': '#fff1c9', 'text-halo-color': 'rgba(10,14,12,.95)', 'text-halo-width': 2, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 14, 1, 16.5, 0] } });
 
@@ -323,6 +329,13 @@ export class MapEngine {
   elevationAt(lng: number, lat: number): number | undefined {
     const v = this.map.queryTerrainElevation([lng, lat]);
     return v == null || !Number.isFinite(v) ? undefined : Math.round(v / EXAG);
+  }
+
+  async setHealth(list: { name: string; camp: string; lng?: number; lat?: number }[], on: boolean) {
+    await this.loaded;
+    const features = list.filter((f) => f.lng != null).map((f) => ({ type: 'Feature' as const, properties: { name: f.name, kind: `Health facility · ${f.camp}` }, geometry: { type: 'Point' as const, coordinates: [f.lng!, f.lat!] } }));
+    (this.map.getSource('health') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+    if (this.map.getLayer('health-pins')) this.map.setLayoutProperty('health-pins', 'visibility', on ? 'visible' : 'none');
   }
 
   setSurveyVisible(on: boolean) {

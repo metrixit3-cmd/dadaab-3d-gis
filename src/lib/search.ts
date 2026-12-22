@@ -1,9 +1,12 @@
 import type { DadaabData, SearchHit } from './types';
+import type { Facility } from './health';
 
 export interface LocalIndex { items: SearchHit[] }
 
-export function buildIndex(data: DadaabData): LocalIndex {
+export function buildIndex(data: DadaabData, health: Facility[] = []): LocalIndex {
   const items: SearchHit[] = [];
+  // facilities without a known position have NaN coordinates: they open in Google Maps instead of being flown to
+  for (const f of health) items.push({ label: f.name, sub: f.lng == null ? `${f.camp} · Google Maps` : `Health · ${f.camp}`, lng: f.lng ?? NaN, lat: f.lat ?? NaN, kind: 'health', alias: `hospital clinic health ${f.camp} ${f.alias ?? ''}`, query: f.query });
   for (const z of data.zones) items.push({ label: z.name, sub: 'Zone', lng: z.lng, lat: z.lat, kind: 'zone' });
   const seenRoad = new Set<string>();
   // a road is made of many OSM ways: anchor the result on the way nearest Dadaab Town, not on whichever way came first
@@ -20,7 +23,7 @@ export function buildIndex(data: DadaabData): LocalIndex {
   }
   for (const [n, r] of bestRoad) { seenRoad.add(n); items.push({ label: n, sub: `Road · ${r.hw}`, lng: r.c[0], lat: r.c[1], kind: 'road' }); }
   for (const f of data.pois.features) {
-    if (f.geometry.type !== 'Point' || !f.properties.name) continue;
+    if (f.geometry.type !== 'Point' || !f.properties.name || f.properties.kind === 'health') continue; // health comes from the facility list
     items.push({ label: f.properties.name, sub: String(f.properties.kind ?? f.properties.amenity ?? 'Place'), lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], kind: 'place', alias: f.properties.alias });
   }
   // survey parcels + landmarks (Dadaab town planning survey)
@@ -55,6 +58,8 @@ export function searchLocal(idx: LocalIndex, q: string, limit = 6): SearchHit[] 
     // fuzzy fallback (only for queries long enough to be meaningful): same consonant skeleton
     if (sk.length >= 3 && (skeleton(it.label).includes(sk) || (it.alias && skeleton(it.alias).includes(sk)))) scored.push([50 + l.length * 0.01, it]);
   }
+  // facilities we can actually fly to come first
+  for (const x of scored) if (x[1].kind === 'health') x[0] = (Number.isNaN(x[1].lng) ? 1 : 0) + x[0] * 0.001;
   return scored.sort((a, b) => a[0] - b[0]).slice(0, limit).map((x) => x[1]);
 }
 

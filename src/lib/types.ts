@@ -15,7 +15,7 @@ export interface DadaabData {
   zones: Zone[]; meta: FloodMeta; roads: Fc; waterways: Fc; vegetation: Fc;
   flood: Fc; corridor: Fc; pois: Fc; survey: Fc; buildingMask?: BuildingMask;
 }
-export interface SearchHit { label: string; sub?: string; lng: number; lat: number; kind: 'zone' | 'road' | 'place' | 'geocoder' | 'parcel' | 'landmark'; zoom?: number; alias?: string }
+export interface SearchHit { label: string; sub?: string; lng: number; lat: number; kind: 'zone' | 'road' | 'place' | 'geocoder' | 'parcel' | 'landmark' | 'health'; zoom?: number; alias?: string; query?: string /* Google Maps query */ }
 export interface RouteResult {
   coords: [number, number][]; distanceM: number; durationS: number;
   steps: { text: string; distanceM: number }[];

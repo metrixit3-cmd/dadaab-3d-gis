@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, MapPin, Route as RoadIcon, Landmark, Globe2, X } from 'lucide-react';
+import { Search, Hospital, MapPin, Route as RoadIcon, Landmark, Globe2, X } from 'lucide-react';
 import type { DadaabData, SearchHit } from '../lib/types';
 import { buildIndex, searchLocal, searchPhoton } from '../lib/search';
+import type { Facility } from '../lib/health';
 
-const ICON = { zone: Landmark, road: RoadIcon, place: MapPin, geocoder: Globe2, parcel: MapPin, landmark: Landmark } as const;
+const ICON = { zone: Landmark, road: RoadIcon, place: MapPin, geocoder: Globe2, parcel: MapPin, landmark: Landmark, health: Hospital } as const;
 
-export default function SearchBar({ data, onSelect }: { data: DadaabData; onSelect: (h: SearchHit) => void }) {
-  const idx = useMemo(() => buildIndex(data), [data]);
+export default function SearchBar({ data, health, onSelect }: { data: DadaabData; health: Facility[]; onSelect: (h: SearchHit) => void }) {
+  const idx = useMemo(() => buildIndex(data, health), [data, health]);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [open, setOpen] = useState(false);
@@ -41,7 +42,7 @@ export default function SearchBar({ data, onSelect }: { data: DadaabData; onSele
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) pick(hits[0]); if (e.key === 'Escape') setOpen(false); }}
-          placeholder="Search Dadaab — camps, roads, plots, landmarks…"
+          placeholder="Search Dadaab — camps, hospitals, roads, plots…"
           className="w-full bg-transparent text-sm outline-none placeholder:text-white/40"
           aria-label="Search places"
         />
@@ -55,7 +56,7 @@ export default function SearchBar({ data, onSelect }: { data: DadaabData; onSele
             return (
               <li key={i}>
                 <button onClick={() => pick(h)} className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-white/10">
-                  <I size={15} className="shrink-0 text-amber-300" />
+                  <I size={15} className={`shrink-0 ${h.kind === 'health' ? 'text-red-400' : 'text-amber-300'}`} />
                   <span className="truncate font-medium">{h.label}</span>
                   <span className="ml-auto shrink-0 text-xs text-white/45">{h.sub}</span>
                 </button>
