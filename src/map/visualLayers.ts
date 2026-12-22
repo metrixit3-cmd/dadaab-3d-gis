@@ -26,9 +26,8 @@ export function addContours(m: maplibregl.Map) {
   label('contour-labels', 10, ['all', every(5), INDEX]);
 }
 
-export function setContourLayers(m: maplibregl.Map, on: boolean, step: number) {
-  const f: Record<string, any> = { 'contour-casing': every(step), 'contour-lines': every(step), 'contour-labels': ['all', every(step), INDEX], 'contour-labels-minor': ['all', every(step), ['!', INDEX]] };
-  for (const id of CONTOUR_LAYERS) if (m.getLayer(id)) { m.setFilter(id, f[id]); m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+export function setContourLayers(m: maplibregl.Map, on: boolean) {
+  for (const id of CONTOUR_LAYERS) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
 }
 
 /** Hypsometric tint + hillshade from their own copy of the elevation tiles (real metres, not exaggerated). */

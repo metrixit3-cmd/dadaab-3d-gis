@@ -22,7 +22,6 @@ export const BUILDING_CLASSES: { id: 'm' | 'l' | 'p'; label: string; hint: strin
   { id: 'l', label: 'Local build (mud, timber, iron sheet)', hint: 'typical house or shelter', color: '#b85a3a' },
   { id: 'p', label: 'Permanent (masonry / large compound)', hint: 'large footprint', color: '#ebe6d8' },
 ];
-export const CONTOUR_INTERVALS = [5, 10, 20, 50, 100] as const;
 const PIN_COLORS: Record<string, string> = { health: '#e5484d', school: '#4c7ef3', worship: '#2faa76', market: '#e8912d', admin: '#8e6ad8', place: '#d9a441', other: '#7d8a92' };
 function pinImage(color: string, cross = false): ImageData {
   const c = document.createElement('canvas'); c.width = 40; c.height = 54;
@@ -341,8 +340,8 @@ export class MapEngine {
     return null;
   }
 
-  /** Show/hide elevation contours; `interval` is in metres (a multiple of 5). */
-  setContours(on: boolean, interval: number) { setContourLayers(this.map, on, interval); }
+  /** Show/hide the 5 m elevation contours. */
+  setContours(on: boolean) { setContourLayers(this.map, on); }
 
   setVisual(key: VisualKey, on: boolean) {
     if (key === 'relief') setReliefVisible(this.map, on);

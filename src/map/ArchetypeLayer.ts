@@ -76,8 +76,8 @@ export class ArchetypeLayer implements maplibregl.CustomLayerInterface {
     const az = (azDeg * Math.PI) / 180, al = (Math.max(altDeg, 2) * Math.PI) / 180;
     this.sun.position.set(Math.sin(az) * Math.cos(al), Math.cos(az) * Math.cos(al), Math.sin(al)).multiplyScalar(300);
     this.sun.color.set('#ffffff').lerp(new THREE.Color('#ff9a4a'), THREE.MathUtils.clamp(1 - altDeg / 35, 0, 1)).lerp(new THREE.Color('#7f9be0'), night);
-    this.sun.intensity = THREE.MathUtils.lerp(2.4, 0.35, night);
-    this.hemi.intensity = THREE.MathUtils.lerp(1.2, 0.35, night);
+    this.sun.intensity = THREE.MathUtils.lerp(2.4, 0.9, night);
+    this.hemi.intensity = THREE.MathUtils.lerp(1.2, 0.85, night);
     for (const m of Object.values(this.meshes)) (m.material as THREE.MeshLambertMaterial).color.set('#ffffff').lerp(new THREE.Color('#9fb0b4'), wet);
     this.map?.triggerRepaint();
   }

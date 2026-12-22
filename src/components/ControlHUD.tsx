@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Sun, Moon, Sunrise, Sunset, CloudRain, Footprints, Clapperboard, Route as RouteIcon, Home, Trees, Waves, Satellite, Map as MapIcon, Crosshair, Printer, MapPin } from 'lucide-react';
 import type { Facility } from '../lib/health';
 import type { FloodMeta } from '../lib/types';
-import { BUILDING_CLASSES, CONTOUR_INTERVALS, type Basemap, type VisualKey } from '../map/MapEngine';
+import { BUILDING_CLASSES, type Basemap, type VisualKey } from '../map/MapEngine';
 
 function timeLabel(h: number) {
   const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
@@ -25,7 +25,7 @@ interface Props {
   routeOpen: boolean; onRoute: () => void; onHome: () => void;
   onPrint: () => void; printing: boolean;
   health: Facility[]; healthCached: boolean; healthOn: boolean; setHealthOn: (b: boolean) => void; onFacility: (f: Facility) => void;
-  contours: boolean; setContours: (b: boolean) => void; contourStep: number; setContourStep: (n: number) => void;
+  contours: boolean; setContours: (b: boolean) => void;
   visuals: Record<VisualKey, boolean>; onVisual: (k: VisualKey) => void;
   basemap: Basemap; onBasemap: (b: Basemap) => Promise<string | null>;
 }
@@ -102,18 +102,11 @@ export default function ControlHUD(p: Props) {
 
           <section className="mb-4">
             <div className="mb-1.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-white/45">
-              <span>Elevation contours</span>
+              <span>Elevation contours · 5 m</span>
               <button className={`btn px-2 py-0.5 text-[11px] ${p.contours ? 'btn-on' : ''}`} onClick={() => p.setContours(!p.contours)} aria-pressed={p.contours}>{p.contours ? 'On' : 'Off'}</button>
             </div>
             {p.contours && (
-              <>
-                <div className="grid grid-cols-5 gap-1 rounded-xl bg-black/25 p-1 text-[11px]">
-                  {CONTOUR_INTERVALS.map((n) => <button key={n} className={`btn justify-center px-1 ${p.contourStep === n ? 'btn-primary' : ''}`} onClick={() => p.setContourStep(n)}>{n} m</button>)}
-                </div>
-                <p className="mt-1 text-[10.5px] leading-snug text-white/45">
-                  {p.contourStep === 100 ? 'The whole area lies at about 110–165 m above sea level, so no 100 m line crosses it. Use 5 m to see the relief.' : 'Metres above sea level, from satellite elevation data: expect about ±5 m. Bold lines every 25 m. Click the map for a point height.'}
-                </p>
-              </>
+              <p className="mt-1 text-[10.5px] leading-snug text-white/45">Metres above sea level, from satellite elevation data: expect about ±5 m. Bold lines every 25 m. Click the map for a point height.</p>
             )}
           </section>
 
