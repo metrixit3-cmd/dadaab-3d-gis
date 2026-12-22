@@ -35,6 +35,8 @@ export default function App() {
   const [contours, setContours] = useState(true);
   const [contourStep, setContourStep] = useState(5);
   useEffect(() => { engine.current?.loaded.then(() => engine.current?.setContours(contours, contourStep)); }, [contours, contourStep]);
+  const [visuals, setVisuals] = useState({ relief: true, runway: true, houses: true });
+  const toggleVisual = (k: keyof typeof visuals) => { const on = !visuals[k]; setVisuals((v) => ({ ...v, [k]: on })); engine.current?.setVisual(k, on); };
   const [treeCount, setTreeCount] = useState(0);
   const [picked, setPicked] = useState<PickedPlace | null>(null);
   const [streetPick, setStreetPick] = useState(false);
@@ -95,7 +97,7 @@ export default function App() {
       onPick: (lng, lat, f) => {
         if (streetPickRef.current) { startStreet(lng, lat); return; }
         const d = dataRef.current!;
-        setPicked({ ...describePlace(d, lng, lat, f?.name, f?.kind), elevation: e.elevationAt(lng, lat) });
+        setPicked({ ...describePlace(d, lng, lat, f?.name, f?.kind), elevation: e.elevationAt(lng, lat), slope: e.slopeAt(lng, lat) });
         e.setPin({ lng, lat });
       },
       onStreetMove: (lng, lat) => {
@@ -133,7 +135,7 @@ export default function App() {
     if (h.kind === 'health') setHealthOn(true);
     const e = engine.current, d = dataRef.current; if (!e || !d) return;
     e.flyTo(h.lng, h.lat, { zoom: h.zoom ?? (h.kind === 'zone' ? 14.6 : 17) });
-    setPicked({ ...describePlace(d, h.lng, h.lat, h.label, h.sub), elevation: engine.current?.elevationAt(h.lng, h.lat) });
+    setPicked({ ...describePlace(d, h.lng, h.lat, h.label, h.sub), elevation: engine.current?.elevationAt(h.lng, h.lat), slope: engine.current?.slopeAt(h.lng, h.lat) });
     e.setPin({ lng: h.lng, lat: h.lat });
   };
 
@@ -178,6 +180,7 @@ export default function App() {
                   onTour={() => (touring ? engine.current?.tour.stop() : (setPicked(null), engine.current?.setPin(null), engine.current?.tour.start()))}
                   routeOpen={routeOpen} onRoute={() => setRouteOpen((o) => !o)} onHome={() => engine.current?.home()}
                   onPrint={doPrint} printing={capturing}
+                  visuals={visuals} onVisual={toggleVisual}
                   contours={contours} setContours={setContours} contourStep={contourStep} setContourStep={setContourStep}
                   health={health} healthCached={healthCached} healthOn={healthOn} setHealthOn={setHealthOn} onFacility={onFacility}
                   basemap={basemap} onBasemap={async (b) => { const e = await engine.current?.setBasemap(b); if (!e) setBasemap(b); return e ?? null; }}
@@ -197,7 +200,7 @@ export default function App() {
                   </div>
                 )}
                 {picked && (
-                  <div className="pointer-events-auto">
+                  <div className="pointer-events-auto max-h-[calc(100vh-130px)] overflow-y-auto">
                     <InfoCard
                       place={picked}
                       onClose={() => { setPicked(null); engine.current?.setPin(null); engine.current?.highlightBuilding(null); }}

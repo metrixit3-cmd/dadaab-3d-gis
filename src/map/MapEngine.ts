@@ -3,6 +3,8 @@ import * as turf from '@turf/turf';
 import type { DadaabData, RouteResult, PickedPlace } from '../lib/types';
 import { generateTrees, ThreeTreesLayer } from './ThreeTreesLayer';
 import { CameraTour } from './CameraTour';
+import { ArchetypeLayer } from './ArchetypeLayer';
+import { addContours, addRelief, addStraightRunway, lightVisuals, setContourLayers, setReliefVisible, setRunwayOverlay } from './visualLayers';
 
 maplibregl.setWorkerUrl(new URL(import.meta.env.BASE_URL + 'maplibre-gl-worker.mjs', window.location.href).href);
 const MAPTILER = (import.meta.env.VITE_MAPTILER_KEY as string | undefined)?.trim();
@@ -34,6 +36,7 @@ function pinImage(color: string, cross = false): ImageData {
 }
 
 export type Basemap = 'esri' | 'streets';
+export type VisualKey = 'relief' | 'runway' | 'houses';
 export const SURVEY_LAYERS = ['survey-fill', 'survey-outline', 'survey-bldg', 'survey-boundary-casing', 'survey-boundary', 'survey-airstrip-reserve', 'survey-plot-labels', 'survey-landmark-dots', 'survey-landmarks', 'survey-selected'];
 
 export interface EngineEvents {
@@ -58,6 +61,9 @@ export function sunAt(hour: number) {
 export class MapEngine {
   map: maplibregl.Map;
   trees?: ThreeTreesLayer;
+  private houses?: ArchetypeLayer;
+  private streets = false;
+  private dem: Record<string, unknown> = {};
   tour: CameraTour;
   private tint: HTMLDivElement;
   private pin?: maplibregl.Marker;
@@ -91,6 +97,8 @@ export class MapEngine {
     const dem = MAPTILER
       ? { tiles: [`https://api.maptiler.com/tiles/terrain-rgb-v2/{z}/{x}/{y}.webp?key=${MAPTILER}`], encoding: 'mapbox' as const, maxzoom: 12 }
       : { tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium' as const, maxzoom: 15 };
+
+    this.dem = dem;
 
     this.map = new maplibregl.Map({
       container,
@@ -129,6 +137,17 @@ export class MapEngine {
     this.map.on('webglcontextrestored', () => {
       console.warn('[dadaab] WebGL context restored');
       window.setTimeout(() => {
+        // MapLibre cannot restore custom layers itself: rebuild the house shapes, then the trees
+        if (!this.destroyed && this.houses) {
+          try {
+            if (this.map.getLayer(this.houses.id)) this.map.removeLayer(this.houses.id);
+            const on = this.houses.on;
+            this.houses = new ArchetypeLayer();
+            this.houses.on = on;
+            this.map.addLayer(this.houses, this.map.getLayer('lights-glow') ? 'lights-glow' : undefined);
+            this.lightLayers();
+          } catch (err) { console.error('house layer restore failed', err); }
+        }
         if (this.destroyed || !this.treePts.length) return;
         try {
           if (this.map.getLayer('trees-3d')) this.map.removeLayer('trees-3d');
@@ -193,9 +212,7 @@ export class MapEngine {
     m.addLayer({ id: 'airstrip-runway', type: 'fill', source: 'airstrip', filter: aeroF('runway'), paint: { 'fill-color': '#2d3338', 'fill-opacity': 0.45 } });
     m.addLayer({ id: 'airstrip-runway-line', type: 'line', source: 'airstrip', filter: aeroF('runway'), paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 17, 2.2], 'line-opacity': 0.9 } });
 
-    // elevation contours (from the same DEM as the 3D terrain); interval is switched with setContours()
-    m.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', minzoom: 9.5, filter: ['==', ['%', ['get', 'elev'], 5], 0], layout: { 'line-join': 'round' }, paint: { 'line-color': '#4a2000', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 9.5, 0.6, 14, 0.95], 'line-width': ['case', ['==', ['%', ['get', 'elev'], 25], 0], 2.4, 1.2] } });
-    m.addLayer({ id: 'contour-labels', type: 'symbol', source: 'contours', minzoom: 11, filter: ['==', ['%', ['get', 'elev'], 5], 0], layout: { 'symbol-placement': 'line', 'symbol-spacing': 220, 'text-field': ['concat', ['to-string', ['get', 'elev']], ' m'], 'text-font': ['Open Sans Semibold'], 'text-size': 10.5, 'text-max-angle': 70, 'text-padding': 3 }, paint: { 'text-color': '#3a1800', 'text-halo-color': 'rgba(255,244,214,.95)', 'text-halo-width': 1.5 } });
+    addRelief(m, this.dem); // terrain tint + hillshade, under every vector layer
 
     // water bodies & waterways
     m.addLayer({ id: 'water-poly', type: 'fill', source: 'waterways', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#2f7fa5', 'fill-opacity': 0.55 } });
@@ -245,6 +262,8 @@ export class MapEngine {
     m.addLayer({ id: 'zone-labels', type: 'symbol', source: 'zones', layout: { 'symbol-sort-key': ['get', 'prio'], 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 11, 13, 14, 18], 'text-letter-spacing': 0.06, 'text-variable-anchor': ['top', 'bottom', 'right', 'left'], 'text-radial-offset': 0.9, 'text-justify': 'auto', 'text-padding': 6, 'text-allow-overlap': false, 'text-optional': false }, paint: { 'text-color': '#fff1c9', 'text-halo-color': 'rgba(10,14,12,.95)', 'text-halo-width': 2, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 14, 1, 16.5, 0] } });
 
     this.addSurveyOverlay();
+    addContours(m);
+    addStraightRunway(m, B + 'airstrip.geojson').catch((e) => console.warn('runway overlay', e));
 
     // procedural 3D trees (instanced, three.js)
     this.ev.onStage?.('Map layers ready', 45);
@@ -284,6 +303,9 @@ export class MapEngine {
     const height: any = ['coalesce', ['get', 'height'], 10];
     m.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'buildings', minzoom: 13.5, paint: { 'fill-extrusion-color': color, 'fill-extrusion-height': height, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true } }, 'lights-glow');
     m.addLayer({ id: 'building-highlight', type: 'fill-extrusion', source: 'buildings', minzoom: 13.5, filter: ['==', ['get', 'id'], '__none__'], paint: { 'fill-extrusion-color': '#ffffff', 'fill-extrusion-height': ['+', height, 3], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.92 } }, 'lights-glow');
+    this.houses = new ArchetypeLayer();
+    m.addLayer(this.houses, 'lights-glow');
+    this.lightLayers();
     this.ev.onStage?.('3D buildings loaded', 100);
   }
 
@@ -314,13 +336,35 @@ export class MapEngine {
     const m = this.map;
     const vis = (id: string, on: boolean) => { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); };
     vis('sat', kind === 'esri'); vis('streets', kind === 'streets');
+    this.streets = kind === 'streets';
+    this.lightLayers();
     return null;
   }
 
   /** Show/hide elevation contours; `interval` is in metres (a multiple of 5). */
-  setContours(on: boolean, interval: number) {
-    const m = this.map, f: any = ['==', ['%', ['get', 'elev'], interval], 0];
-    for (const id of ['contour-lines', 'contour-labels']) if (m.getLayer(id)) { m.setFilter(id, f); m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+  setContours(on: boolean, interval: number) { setContourLayers(this.map, on, interval); }
+
+  setVisual(key: VisualKey, on: boolean) {
+    if (key === 'relief') setReliefVisible(this.map, on);
+    else if (key === 'runway') setRunwayOverlay(this.map, on);
+    else this.houses?.setOn(on);
+  }
+
+  private lightLayers() {
+    const { alt, az } = sunAt(this.hour);
+    lightVisuals(this.map, az, this.night, this.wet, this.streets);
+    this.houses?.setLight(az, alt, this.night, this.wet);
+  }
+
+  /** Rough slope (%) and downhill direction from the elevation model, over 120 m. */
+  slopeAt(lng: number, lat: number): { percent: number; facing: string } | undefined {
+    const d = 60, dLat = d / 110574, dLng = d / (111320 * Math.cos((lat * Math.PI) / 180));
+    const h = [[lng + dLng, lat], [lng - dLng, lat], [lng, lat + dLat], [lng, lat - dLat]].map((p) => this.map.queryTerrainElevation(p as [number, number]));
+    if (h.some((v) => v == null)) return undefined;
+    const [e, w, n, s] = (h as number[]).map((v) => v / EXAG);
+    const gx = (e - w) / (2 * d), gy = (n - s) / (2 * d);
+    const bearing = (Math.atan2(-gx, -gy) * 180) / Math.PI;
+    return { percent: Math.round(Math.hypot(gx, gy) * 1000) / 10, facing: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((bearing + 360) / 45) % 8] };
   }
 
   /** Ground height above sea level in metres (the map exaggerates terrain by EXAG, so undo that). */
@@ -416,6 +460,7 @@ export class MapEngine {
     m.setPaintProperty('lights-glow', 'circle-opacity', night * 0.95);
     m.setPaintProperty('roads-line', 'line-opacity', lerp(0.8, 1, night));
     this.trees?.setSun(az, alt, night);
+    this.lightLayers();
   }
 
   /* ----------------------------------------------------------------- season */
@@ -450,6 +495,7 @@ export class MapEngine {
     m.setPaintProperty('waterway-line', 'line-opacity', 0.5 + w * 0.4);
     m.setPaintProperty('sat', 'raster-saturation', lerp(-0.45, 0.1 + w * 0.2, 1 - this.night));
     this.trees?.setWetness(w);
+    this.lightLayers();
   }
 
   /* ------------------------------------------------------------ interactions */

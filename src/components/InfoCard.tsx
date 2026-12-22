@@ -18,6 +18,8 @@ export default function InfoCard({ place, onClose, onDirections, onStreet, onFro
       </div>
       <dl className="mt-3 space-y-1.5 text-xs">
         {place.elevation != null && <div className="flex justify-between gap-3"><dt className="text-white/50">Elevation</dt><dd className="font-mono">{place.elevation} m above sea level</dd></div>}
+        {place.slope && <div className="flex justify-between gap-3"><dt className="text-white/50">Slope</dt><dd className="text-right font-mono">{place.slope.percent < 1 ? 'nearly flat (under 1%)' : `${place.slope.percent}% down to the ${place.slope.facing}`}</dd></div>}
+        {place.elevation != null && <p className="text-[10.5px] leading-snug text-white/45">Satellite elevation: expect about ±5 m. Slope is approximate.</p>}
         <div className="flex justify-between gap-3"><dt className="text-white/50">Coordinates</dt><dd className="font-mono">{place.lat.toFixed(5)}°N, {place.lng.toFixed(5)}°E</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-white/50">Zone</dt><dd className="text-right">{place.zone}</dd></div>
         <div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-1 text-white/50"><Waves size={12} /> Flood risk</dt>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Sun, Moon, Sunrise, Sunset, CloudRain, Footprints, Clapperboard, Route as RouteIcon, Home, Trees, Waves, Satellite, Map as MapIcon, Crosshair, Printer, MapPin } from 'lucide-react';
 import type { Facility } from '../lib/health';
 import type { FloodMeta } from '../lib/types';
-import { BUILDING_CLASSES, CONTOUR_INTERVALS, type Basemap } from '../map/MapEngine';
+import { BUILDING_CLASSES, CONTOUR_INTERVALS, type Basemap, type VisualKey } from '../map/MapEngine';
 
 function timeLabel(h: number) {
   const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
@@ -26,6 +26,7 @@ interface Props {
   onPrint: () => void; printing: boolean;
   health: Facility[]; healthCached: boolean; healthOn: boolean; setHealthOn: (b: boolean) => void; onFacility: (f: Facility) => void;
   contours: boolean; setContours: (b: boolean) => void; contourStep: number; setContourStep: (n: number) => void;
+  visuals: Record<VisualKey, boolean>; onVisual: (k: VisualKey) => void;
   basemap: Basemap; onBasemap: (b: Basemap) => Promise<string | null>;
 }
 
@@ -114,6 +115,16 @@ export default function ControlHUD(p: Props) {
                 </p>
               </>
             )}
+          </section>
+
+          <section className="mb-4">
+            <div className="mb-1.5 text-[11px] uppercase tracking-wider text-white/45">3D detail</div>
+            <div className="grid grid-cols-3 gap-1">
+              {([['relief', 'Terrain tint'], ['runway', 'Airstrip'], ['houses', 'House shapes']] as const).map(([k, label]) => (
+                <button key={k} className={`btn justify-center px-1 text-[11px] ${p.visuals[k] ? 'btn-on' : ''}`} onClick={() => p.onVisual(k)} aria-pressed={p.visuals[k]}>{label}</button>
+              ))}
+            </div>
+            <p className="mt-1 text-[10.5px] leading-snug text-white/45">House shapes appear when you zoom in close.</p>
           </section>
 
           <section className="mb-4">
