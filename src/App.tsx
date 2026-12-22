@@ -13,9 +13,6 @@ import RouteVisualizer, { buildEndpoints } from './components/RouteVisualizer';
 import StreetPanel from './components/StreetPanel';
 import PrintMap from './components/PrintMap';
 
-// Google's own key-free "Embed a map" iframe (Dadaab). It shows Google's flat map only: none of the 3D layers reach it.
-const GOOGLE_EMBED = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d27840.424388466763!2d40.29269448590139!3d0.05149191761035763!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x17f560af3337327b%3A0x2e8e491a3f22aa39!2sDadaab!5e0!3m2!1sen!2ske!4v1797968518865!5m2!1sen!2ske';
-
 function ProgressBar({ pct }: { pct: number }) {
   return <div className="h-1.5 w-56 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-amber-300 transition-all duration-300" style={{ width: `${Math.max(4, pct)}%` }} /></div>;
 }
@@ -31,9 +28,6 @@ export default function App() {
   const [hour, setHour] = useState(11);
   const [rainy, setRainy] = useState(false);
   const [basemap, setBasemap] = useState<Basemap>('esri');
-  // Google view is an overlay on top of the still-running 3D map, so camera and layers survive the round trip
-  const [googleView, setGoogleView] = useState(false);
-  const [googleMounted, setGoogleMounted] = useState(false); // mounted on first use, then kept so toggling is instant
   const [contours, setContours] = useState(true);
   const [contourStep, setContourStep] = useState(10);
   useEffect(() => { engine.current?.loaded.then(() => engine.current?.setContours(contours, contourStep)); }, [contours, contourStep]);
@@ -118,7 +112,6 @@ export default function App() {
 
   const onSearch = (h: SearchHit) => {
     const e = engine.current, d = dataRef.current; if (!e || !d) return;
-    setGoogleView(false); // search results are shown on the 3D map
     e.flyTo(h.lng, h.lat, { zoom: h.zoom ?? (h.kind === 'zone' ? 14.6 : 17) });
     setPicked({ ...describePlace(d, h.lng, h.lat, h.label, h.sub), elevation: engine.current?.elevationAt(h.lng, h.lat) });
     e.setPin({ lng: h.lng, lat: h.lat });
@@ -147,11 +140,6 @@ export default function App() {
   return (
     <div className="relative h-full w-full">
       <div ref={host} className="absolute inset-0" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
-      {googleMounted && (
-        <div className="absolute inset-0 z-[5] bg-[#0d1511] transition-[opacity,visibility] duration-300" style={{ opacity: googleView ? 1 : 0, visibility: googleView ? 'visible' : 'hidden' }}>
-          <iframe src={GOOGLE_EMBED} title="Google Map of Dadaab" className="h-full w-full" style={{ border: 0 }} allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" />
-        </div>
-      )}
       {printCap && <PrintMap cap={printCap} rainy={rainy} survey={survey} contourStep={contours ? contourStep : null} routeLabel={route ? `${route.from?.name ?? 'Start'} → ${route.to?.name ?? 'End'}` : null} onClose={() => setPrintCap(null)} />}
       {err && data && <div className="absolute bottom-16 left-1/2 z-50 max-w-xl -translate-x-1/2 rounded-lg border border-red-400/40 bg-red-950/90 px-4 py-2 text-sm text-red-100" onClick={() => setErr(null)}>Map problem: {err} <span className="opacity-60">(click to dismiss)</span></div>}
       {!data && <div className="absolute inset-0 z-20 grid place-items-center"><div className="flex flex-col items-center gap-3 text-sm text-amber-100/80"><Loader2 className="animate-spin" /><div>Loading Dadaab 3D GIS…</div><ProgressBar pct={progress} /></div></div>}
@@ -171,19 +159,10 @@ export default function App() {
                   routeOpen={routeOpen} onRoute={() => setRouteOpen((o) => !o)} onHome={() => engine.current?.home()}
                   onPrint={doPrint} printing={capturing}
                   contours={contours} setContours={setContours} contourStep={contourStep} setContourStep={setContourStep}
-                  basemap={googleView ? 'google' : basemap}
-                  onBasemap={async (b) => {
-                    if (b === 'google') {
-                      engine.current?.tour.stop(); engine.current?.stopFly(); setFlying(false); setStreetPick(false);
-                      setGoogleMounted(true); setGoogleView(true); return null;
-                    }
-                    setGoogleView(false);
-                    const e = await engine.current?.setBasemap(b); if (!e) setBasemap(b); return e ?? null;
-                  }}
+                  basemap={basemap} onBasemap={async (b) => { const e = await engine.current?.setBasemap(b); if (!e) setBasemap(b); return e ?? null; }}
                 />
               </div>
-              {/* route panel, info card and route button belong to the 3D map: hidden (state kept) in Google view */}
-              <div className={`pointer-events-none absolute bottom-10 right-3 z-10 flex flex-col items-end gap-3 ${googleView ? 'hidden' : ''}`}>
+              <div className="pointer-events-none absolute bottom-10 right-3 z-10 flex flex-col items-end gap-3">
                 {routeOpen && (
                   <div className="pointer-events-auto">
                     <RouteVisualizer
@@ -208,7 +187,7 @@ export default function App() {
                   </div>
                 )}
               </div>
-              {!routeOpen && !picked && !googleView && (
+              {!routeOpen && !picked && (
                 <button className="btn glass pointer-events-auto absolute bottom-10 right-3 z-10" onClick={() => setRouteOpen(true)}><RouteIcon size={13} /> Plan a route</button>
               )}
             </>

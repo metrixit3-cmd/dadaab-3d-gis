@@ -17,7 +17,6 @@ body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", 
 .btn-primary { background: #d9a441; color: #1b1405; }
 .btn-primary:hover { background: #ecbb5a; }
 .btn-on { background: #2e8b78; color: white; }
-fieldset:disabled .btn, fieldset:disabled input { cursor: not-allowed; }
 
 .callout { pointer-events: none; animation: floaty 3.2s ease-in-out infinite; }
 .callout > div { background: rgba(10,18,16,.78); border: 1px solid rgba(217,164,65,.7); color: #fff; padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; backdrop-filter: blur(8px); white-space: nowrap; box-shadow: 0 0 22px rgba(217,164,65,.35); }

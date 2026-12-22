@@ -24,14 +24,12 @@ interface Props {
   routeOpen: boolean; onRoute: () => void; onHome: () => void;
   onPrint: () => void; printing: boolean;
   contours: boolean; setContours: (b: boolean) => void; contourStep: number; setContourStep: (n: number) => void;
-  basemap: Basemap | 'google'; onBasemap: (b: Basemap | 'google') => Promise<string | null>;
+  basemap: Basemap; onBasemap: (b: Basemap) => Promise<string | null>;
 }
 
 export default function ControlHUD(p: Props) {
   const [open, setOpen] = useState(true);
-  const pick = (b: Basemap | 'google') => { void p.onBasemap(b); };
-  const only3d = p.basemap === 'google'; // these controls act on the 3D map and cannot affect the Google embed
-  const off = 'min-w-0 transition-opacity disabled:opacity-35';
+  const pick = (b: Basemap) => { void p.onBasemap(b); };
   const ph = phase(p.hour);
   return (
     <div className="pointer-events-auto flex items-start gap-2">
@@ -40,7 +38,6 @@ export default function ControlHUD(p: Props) {
           <div className="mb-1 text-[11px] uppercase tracking-[0.2em] text-amber-300/90">Dadaab · Garissa County</div>
           <h1 className="mb-4 text-lg font-semibold leading-tight">Dadaab 3D GIS</h1>
 
-          <fieldset disabled={only3d} className={off}>
           <section className="mb-4">
             <div className="mb-1 flex items-center justify-between text-xs">
               <span className="flex items-center gap-1.5 font-semibold"><ph.I size={14} className="text-amber-300" /> {ph.n}</span>
@@ -71,19 +68,13 @@ export default function ControlHUD(p: Props) {
             </section>
           )}
 
-          </fieldset>
-
           <section className="mb-4">
             <div className="mb-1.5 text-[11px] uppercase tracking-wider text-white/45">Base map</div>
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/25 p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1">
               <button className={`btn justify-center px-1 ${p.basemap === 'esri' ? 'btn-primary' : ''}`} onClick={() => pick('esri')}>Satellite</button>
               <button className={`btn justify-center px-1 ${p.basemap === 'streets' ? 'btn-primary' : ''}`} onClick={() => pick('streets')}>Streets</button>
-              <button className={`btn justify-center whitespace-nowrap px-1 ${only3d ? 'btn-primary' : ''}`} onClick={() => pick('google')} aria-pressed={only3d}>Google Map</button>
             </div>
-            {only3d && <p className="mt-1.5 rounded-lg border border-amber-300/25 bg-amber-300/10 p-2 text-[11px] leading-snug text-amber-100/90" role="status">Google Map is a flat reference view. Time and season lighting, contours, survey plots, 3D buildings, tour, route, street view and print apply to the 3D map only.</p>}
           </section>
-
-          <fieldset disabled={only3d} className={off}>
 
           <section className="mb-4">
             <div className="mb-1.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-white/45">
@@ -128,8 +119,6 @@ export default function ControlHUD(p: Props) {
             </ul>
             <p className="mt-1.5 text-[10px] leading-snug text-white/40">Type is inferred from footprint size and shape. No open dataset records roof or wall material.</p>
           </section>
-
-          </fieldset>
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-white/45">
             <span className="flex items-center gap-1"><Trees size={12} /> {p.treeCount ? p.treeCount.toLocaleString('en') + ' 3D trees' : 'growing trees…'}</span>
