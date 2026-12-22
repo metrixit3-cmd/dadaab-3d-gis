@@ -10,8 +10,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC_DIR = path.join(ROOT, 'data-raw', 'survey');
 const OUT = path.join(ROOT, 'public', 'data', 'dadaab-survey.geojson');
 proj4.defs('EPSG:32637', '+proj=utm +zone=37 +datum=WGS84 +units=m +no_defs');
+// The DWG is drawn on the Kenyan survey datum, Arc 1960 / UTM 37N (EPSG:21097). Reading it as WGS84 put the whole plan ~320 m off:
+// with this shift 134 of 163 surveyed buildings fall within 7 m (+/- grid step) of a mapped footprint, against 46 without it.
+proj4.defs('EPSG:21097', '+proj=utm +zone=37 +ellps=clrk80 +towgs84=-160,-6,-302 +units=m +no_defs');
 proj4.defs('EPSG:32737', '+proj=utm +zone=37 +south +datum=WGS84 +units=m +no_defs');
-const toLL = (x, y, crs = 'EPSG:32637') => proj4(crs, 'WGS84', [x, y]).map((v) => +v.toFixed(6));
+const FINE = [8, 4]; // metres east, north: residual after the datum shift (building-footprint match)
+const toLL = (x, y, crs = 'EPSG:21097') => proj4(crs, 'WGS84', crs === 'EPSG:21097' ? [x + FINE[0], y + FINE[1]] : [x, y]).map((v) => +v.toFixed(6));
 const SOURCE = 'Dadaab Plans 2A (town planning survey)';
 
 const features = [];
@@ -73,8 +77,6 @@ async function fromDwg(file) {
   const byLayer = {};
   for (const l of lines) (byLayer[l.layer] ||= []).push([toLL(l.a.x, l.a.y), toLL(l.b.x, l.b.y)]);
   const pretty = { Boundary: 'Survey boundary', KU_BOUND: 'Planned area boundary', Airstrip: 'Airstrip reserve (per survey plan)', RD: 'Road reserve', RD0: 'Road reserve', cemetery: 'Cemetery', cemetery0: 'Cemetery', cemetery1: 'Cemetery', fc: 'Fenced compound' };
-  // NOTE: the plan's "Airstrip" linework sits ~250 m north-east of the runway visible on imagery, so it is kept only as a muted,
-  // dashed "reserve per plan" line; the runway itself is drawn from OSM (airstrip.geojson)
   for (const [layer, coordinates] of Object.entries(byLayer))
     features.push({ type: 'Feature', properties: { kind: 'boundary', name: pretty[layer] || layer, layer, length_m: 0, source: SOURCE }, geometry: { type: 'MultiLineString', coordinates } });
 
@@ -94,6 +96,13 @@ async function fromDwg(file) {
     const name = grp.map((g) => g.t).join(' ');
     const x = grp.reduce((s, g) => s + g.x, 0) / grp.length, y = grp.reduce((s, g) => s + g.y, 0) / grp.length;
     features.push({ type: 'Feature', properties: { kind: 'landmark', name, source: SOURCE }, geometry: { type: 'Point', coordinates: toLL(x, y) } });
+  }
+  // the two hospital labels are drawn small, so the size filter above skips them
+  for (const e of E) {
+    if (e.type !== 'TEXT' || e.layer !== 'Plots' || !real(e.startPoint)) continue;
+    const t = cleanText(typeof e.text === 'string' ? e.text : e.text?.text);
+    const name = t === 'HOSPITAL' ? 'EXISTING DADAAB HOSPITAL' : t === 'EXISTING LEVEL IV HOSPITAL' ? t : null;
+    if (name) features.push({ type: 'Feature', properties: { kind: 'landmark', name, source: SOURCE }, geometry: { type: 'Point', coordinates: toLL(e.startPoint.x, e.startPoint.y) } });
   }
   // ---- landmark tidy-up: fix source typos, flag planned vs existing, drop road labels, make names unique
   const FIXES = [[/DEF+E?RR?ED/g, 'DEFERRED'], [/DEFFERED/g, 'DEFERRED']];

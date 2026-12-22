@@ -36,7 +36,7 @@ export function buildIndex(data: DadaabData, health: Facility[] = []): LocalInde
   for (const f of data.survey.features) {
     const p = f.properties, c = ctr(f.geometry);
     if (!c) continue;
-    if (p.kind === 'landmark') items.push({ label: String(p.name), sub: p.status === 'proposed' ? 'Proposed land use (planned, not built)' : 'Survey landmark', lng: c[0], lat: c[1], kind: 'landmark', zoom: 17 });
+    if (p.kind === 'landmark' && !/HOSPITAL/.test(String(p.name))) items.push({ label: String(p.name), sub: p.status === 'proposed' ? 'Proposed land use (planned, not built)' : 'Survey landmark', lng: c[0], lat: c[1], kind: 'landmark', zoom: 17 });
     else if (p.kind === 'parcel' && p.plot_no) items.push({ label: `Plot ${p.plot_no}`, sub: `Survey parcel · ${p.area_ha} ha`, lng: c[0], lat: c[1], kind: 'parcel', zoom: 18 });
   }
   return { items };

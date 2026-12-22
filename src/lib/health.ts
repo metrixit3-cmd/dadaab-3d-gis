@@ -11,20 +11,32 @@ const LOCATED = [
   { name: 'Health Post 4 (Kenya Red Cross)', lng: 40.28331, lat: 0.19499 },
 ];
 const UNLOCATED: Facility[] = [
-  { name: 'Dadaab Sub-County Hospital', camp: 'Dadaab Town', query: 'Dadaab Sub County Hospital, Dadaab, Kenya', alias: 'level 5 4 government district hospital' },
   { name: 'MSF Hospital Dagahaley', camp: 'Dagahaley Camp', query: 'MSF Hospital Dagahaley, Dadaab, Kenya', alias: 'medecins sans frontieres doctors without borders' },
   { name: 'Ifo Hospital', camp: 'Ifo Camp', query: 'Ifo Hospital, Dadaab, Kenya' },
   { name: 'IRC Hagadera Hospital', camp: 'Hagadera Camp', query: 'IRC Hospital Hagadera, Dadaab, Kenya', alias: 'international rescue committee' },
 ];
 
 export const mapsSearchUrl = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
-export const embedSearchUrl = (q: string) => `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed`;
 
 function facility(data: DadaabData, name: string, lng: number, lat: number): Facility {
   return { name, lng, lat, camp: nearestZone(data, lng, lat).zone?.name ?? 'Dadaab', query: `${lat},${lng}` };
 }
 
-export const cachedFacilities = (data: DadaabData) => [...LOCATED.map((f) => facility(data, f.name, f.lng, f.lat)), ...UNLOCATED];
+// Hospitals marked on the Dadaab town planning survey (DWG), shifted to WGS84 by scripts/convert-survey.mjs
+function planHospitals(data: DadaabData): Facility[] {
+  const names: Record<string, [string, string]> = {
+    'EXISTING DADAAB HOSPITAL': ['Dadaab Hospital', 'sub county government district'],
+    'EXISTING LEVEL IV HOSPITAL': ['Dadaab Level IV Hospital (town plan site)', 'level 4 iv vi 5 government'],
+  };
+  return data.survey.features.flatMap((f) => {
+    const n = names[String(f.properties.name)];
+    if (!n || f.geometry.type !== 'Point') return [];
+    const [lng, lat] = f.geometry.coordinates;
+    return [{ ...facility(data, n[0], lng, lat), alias: n[1] }];
+  });
+}
+
+export const cachedFacilities = (data: DadaabData) => [...planHospitals(data), ...LOCATED.map((f) => facility(data, f.name, f.lng, f.lat)), ...UNLOCATED];
 
 /** Live OpenStreetMap health facilities; falls back to the bundled list when Overpass fails or returns nothing. */
 export async function loadFacilities(data: DadaabData): Promise<{ list: Facility[]; cached: boolean }> {
@@ -41,7 +53,7 @@ export async function loadFacilities(data: DadaabData): Promise<{ list: Facility
       });
       if (!found.length) continue;
       const has = new Set(found.map((f) => f.name.toLowerCase()));
-      return { list: [...found, ...UNLOCATED.filter((u) => !has.has(u.name.toLowerCase()))], cached: false };
+      return { list: [...planHospitals(data), ...found, ...UNLOCATED.filter((u) => !has.has(u.name.toLowerCase()))], cached: false };
     } catch { /* try the next mirror */ }
   }
   return { list: cachedFacilities(data), cached: true };

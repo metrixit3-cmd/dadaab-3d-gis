@@ -292,8 +292,8 @@ export class MapEngine {
   /* ------------------------------------------------------------ survey layer */
   private addSurveyUnderlay() {
     const m = this.map, P: any = ['==', ['get', 'kind'], 'parcel'];
-    m.addLayer({ id: 'survey-fill', type: 'fill', source: 'survey', minzoom: 12, filter: P, paint: { 'fill-color': '#ffd27a', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.05, 15, 0.1, 18, 0.16], 'fill-antialias': true } }, 'roads-glow');
-    m.addLayer({ id: 'survey-outline', type: 'line', source: 'survey', minzoom: 12, filter: P, paint: { 'line-color': '#ffe39a', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.3, 16, 0.9, 19, 2], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.35, 16, 0.85] } }, 'roads-glow');
+    m.addLayer({ id: 'survey-fill', type: 'fill', source: 'survey', minzoom: 12, filter: P, paint: { 'fill-color': '#ffd27a', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.2, 15, 0.32, 18, 0.38], 'fill-antialias': true } }, 'roads-glow');
+    m.addLayer({ id: 'survey-outline', type: 'line', source: 'survey', minzoom: 12, filter: P, paint: { 'line-color': '#ffe39a', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.7, 16, 1.6, 19, 2.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 1] } }, 'roads-glow');
     m.addLayer({ id: 'survey-selected', type: 'line', source: 'survey', filter: ['==', ['get', 'name'], '__none__'], paint: { 'line-color': '#00e5ff', 'line-width': 3, 'line-opacity': 0.95 } }, 'roads-glow');
   }
 
@@ -304,10 +304,10 @@ export class MapEngine {
     m.addLayer({ id: 'survey-boundary-casing', type: 'line', source: 'survey', filter: bnd, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1a0f05', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.2, 16, 5], 'line-opacity': 0.7 } });
     m.addLayer({ id: 'survey-boundary', type: 'line', source: 'survey', filter: bnd, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'layer'], 'KU_BOUND', '#ffb04d', '#ff4d6d'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 16, 2.6] } });
     // the plan's airstrip linework sits ~300 m north of the runway seen on imagery, so it is drawn as a muted dashed reserve line only
-    m.addLayer({ id: 'survey-airstrip-reserve', type: 'line', source: 'survey', minzoom: 12, filter: ['==', ['get', 'layer'], 'Airstrip'], paint: { 'line-color': '#ffd27a', 'line-width': 1.2, 'line-dasharray': [4, 3], 'line-opacity': 0.7 } });
+    m.addLayer({ id: 'survey-airstrip-reserve', type: 'line', source: 'survey', minzoom: 12, filter: ['==', ['get', 'layer'], 'Airstrip'], paint: { 'line-color': '#ffd27a', 'line-width': 2, 'line-dasharray': [4, 3], 'line-opacity': 1 } });
     m.addLayer({ id: 'survey-plot-labels', type: 'symbol', source: 'survey', minzoom: 16.6, filter: ['all', ['==', ['get', 'kind'], 'parcel'], ['!=', ['get', 'plot_no'], ''], ['<', ['get', 'area_m2'], 40000]], layout: { 'text-field': ['get', 'plot_no'], 'text-font': ['Open Sans Semibold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16.6, 10, 19, 14], 'text-padding': 2 }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(20,12,0,.9)', 'text-halo-width': 1.5 } });
     m.addLayer({ id: 'survey-landmark-dots', type: 'circle', source: 'survey', minzoom: 14.5, filter: ['==', ['get', 'kind'], 'landmark'], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14.5, 3, 17, 6], 'circle-color': ['match', ['get', 'status'], 'proposed', '#ffb04d', '#00e5ff'], 'circle-stroke-color': '#04222b', 'circle-stroke-width': 1.5 } });
-    m.addLayer({ id: 'survey-landmarks', type: 'symbol', source: 'survey', minzoom: 16, filter: ['==', ['get', 'kind'], 'landmark'], layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 10.5, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-max-width': 7, 'text-optional': true }, paint: { 'text-color': ['match', ['get', 'status'], 'proposed', '#ffe2b8', '#c9f7ff'], 'text-halo-color': 'rgba(4,34,43,.95)', 'text-halo-width': 1.6 } });
+    m.addLayer({ id: 'survey-landmarks', type: 'symbol', source: 'survey', minzoom: 16, filter: ['all', ['==', ['get', 'kind'], 'landmark'], ['!', ['in', 'HOSPITAL', ['get', 'name']]]], layout: { 'text-field': ['get', 'name'], 'text-font': ['Open Sans Semibold'], 'text-size': 10.5, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-max-width': 7, 'text-optional': true }, paint: { 'text-color': ['match', ['get', 'status'], 'proposed', '#ffe2b8', '#c9f7ff'], 'text-halo-color': 'rgba(4,34,43,.95)', 'text-halo-width': 1.6 } });
   }
 
   /** Switch the base imagery (Esri satellite or OpenStreetMap streets). */
